@@ -14682,6 +14682,13 @@
           "legal_monetary_totals": {
             "$ref": "#/components/schemas/LegalMonetaryTotals"
           },
+          "rounding": {
+            "description": "Alias opcional a nivel raíz del campo payable_rounding_amount dentro de legal_monetary_totals (cbc:PayableRoundingAmount). Acepta valores numéricos positivos o negativos (excepción DIAN VLR01); si es 0 se omite del XML.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
+          },
           "tax_totals": {
             "type": "array",
             "items": {
@@ -15067,6 +15074,20 @@
             "type": "number",
             "format": "float",
             "example": 224
+          },
+          "payable_rounding_amount": {
+            "description": "Ajuste opcional por redondeo (cbc:PayableRoundingAmount). Campo recomendado; acepta valores numéricos positivos o negativos (excepción DIAN VLR01). Si es 0 se omite del XML.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
+          },
+          "rounding": {
+            "description": "Alias opcional de payable_rounding_amount dentro de legal_monetary_totals (también aceptado en la raíz del JSON). Precedencia: payable_rounding_amount > rounding anidado > rounding en raíz.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
           },
           "payable_amount": {
             "type": "number",

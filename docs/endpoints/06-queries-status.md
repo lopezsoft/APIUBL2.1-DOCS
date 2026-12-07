@@ -1,6 +1,6 @@
 ---
 sidebar_position: 6
-sidebar_label: 🔍 Consultas y Estados
+sidebar_label: 🔍 Consultas, Estados y Descargas
 description: "Consulta de documentos y estados DIAN: por uuid, por número o trackId, descarga de XML y PDF, reenvío por correo y eliminación de documentos no validados."
 ---
 
@@ -963,131 +963,13 @@ Obtiene información del documento registrado en el API, su estado de validació
 
 ## 📧 Correos y Adquirentes {#correos-adquirentes}
 
-<details open>
-<summary><span className="badge badge--success margin-right--sm">POST</span> <b>/documents/sendmail/to</b> · <b>/documents/sendmail/&#123;trackId&#125;</b> — Envío y Reenvío de Correos</summary>
+:::info Endpoints de correo en sección dedicada
+Los endpoints de envío y reenvío de correos electrónicos ahora tienen su propia página dentro de **📧 Correos Electrónicos**:
 
-```http
-POST {{url}}/documents/sendmail/to?client_uuid={{client_uuid}}
-POST {{url}}/documents/sendmail/{trackId}?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-```
-
-Permite enviar un correo libre con archivos en base64 (`/sendmail/to`) o reenviar por CUFE/CUDE un documento ya validado (`/sendmail/{trackId}`) al adquirente u otros destinatarios.
-
-**Parámetros:**
-
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `trackId` | path | Solo en `/sendmail/{trackId}` | CUFE/CUDE (`XmlDocumentKey`) de un documento de la empresa. |
-| `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
-
-**Body:**
-
-| Campo | Endpoint | Requerido | Descripción |
-|---|---|---|---|
-| `email_to` | Ambos | ✅ Sí | Una o varias direcciones separadas por `,` o `;` (más de 10 caracteres en total). En `/sendmail/{trackId}` no puede contener espacios; en `/sendmail/to` los espacios se eliminan. |
-| `subject` | `/sendmail/to` | No | Asunto del correo. |
-| `title` | `/sendmail/to` | No | Título del cuerpo del correo. |
-| `message` | `/sendmail/to` | No | Texto del cuerpo del correo. |
-| `documents` | `/sendmail/to` | No | Archivos a adjuntar: arreglo de objetos con `name`, `content` (base64) y `mime`. |
-| `attachments` | `/sendmail/to` | No | Adjuntos adicionales del usuario, con la misma estructura del campo [`attachments`](/docs/billing-fields#attachments-new) de la emisión. |
-
-<Tabs>
-<TabItem value="curl" label="cURL">
-
-```bash
-curl -X POST "{{url}}/documents/sendmail/{{trackId}}" \
-  -H "Authorization: Bearer {token}" \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{"email_to": "compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com"}'
-```
-
-</TabItem>
-<TabItem value="js" label="JavaScript (Axios)">
-
-```js
-const response = await axios.post(
-  `${url}/documents/sendmail/to`,
-  {
-    email_to: 'compras@cliente-ejemplo.com',
-    subject: 'Factura LZT836',
-    title: 'Factura electrónica',
-    message: 'Adjuntamos su factura.',
-    documents: [{ name: 'factura.pdf', content: pdfBase64, mime: 'application/pdf' }]
-  },
-  { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
-);
-```
-
-</TabItem>
-<TabItem value="php" label="PHP (Guzzle)">
-
-```php
-$response = $client->post("{$url}/documents/sendmail/{$trackId}", [
-    'headers' => ['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'],
-    'json'    => ['email_to' => 'compras@cliente-ejemplo.com'],
-]);
-```
-
-</TabItem>
-</Tabs>
-
-<details>
-<summary>✅ Respuesta Exitosa (HTTP 200)</summary>
-
-El envío es asíncrono: la respuesta confirma que el proceso inició y no devuelve la lista de destinatarios.
-
-```json
-{
-  "message": "Se ha iniciado el proceso de envío del correo electrónico.",
-  "success": true
-}
-```
-
-En `/sendmail/{trackId}` el correo de una factura adjunta el ZIP (PDF + AttachedDocument) más los adjuntos que haya cargado el usuario; el PDF no se adjunta suelto.
-
-</details>
-
-<details>
-<summary>🛡️ Validación de destinatarios (HTTP 400)</summary>
-
-Antes de encolar el correo, en los dos endpoints se valida **cada** destinatario: el formato de la dirección y que su dominio pueda recibir correo. Si **una sola** dirección no puede recibir correo, se bloquea el envío completo:
-
-```json
-{
-  "success": false,
-  "message": "El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) no puede(n) recibir correo. Verifique que estén bien escritas: compras@dominio-inexistente.com (el dominio dominio-inexistente.com no existe o no recibe correo), ventas@ (formato inválido)"
-}
-```
-
-Si algún destinatario figura en la lista de supresión (por rebotes permanentes o quejas de spam anteriores), también se bloquea con HTTP 400: `El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) de destinatario(s) se encuentra(n) en nuestra lista de supresión (...)`.
-
-Esta validación ocurre antes de buscar el documento: un correo inválido responde 400 aunque el `trackId` no exista.
-
-</details>
-
-<details>
-<summary>❌ Otros errores de <code>/sendmail/&#123;trackId&#125;</code></summary>
-
-| HTTP | `message` |
-|---|---|
-| 400 | `Debe indicar, al menos un correo, a donde desea enviar el documento.` |
-| 404 | `El trackId del documento no existe en la base de datos.` |
-| 409 | `El documento no está validado por la DIAN y no puede enviarse por correo.` |
-| 404 | `No se encontró el documento para el envío de correo.` |
-| 400 | `No se puede enviar un correo electrónico a consumidor final.` |
-| 400 | `El documento nómina electrónica no está soportado para el envío de email.` |
-| 409 | `El documento {id} ya tiene N trabajo(s) de envío en proceso. Intente más tarde.` |
-| 400 | `Límite de destinatarios excedido. Máximo permitido: X, solicitados: Y` |
-| 400 | `No se pudo enviar el email a ningún destinatario. Errores: ...` |
-| 500 | `Error interno del servidor. Hay espacios en blanco en la lista de correos electrónicos.` (incluye `reference`) |
-
-En `/sendmail/to` aplica el mismo error 400 cuando falta `email_to` o es demasiado corto.
-
-</details>
-
-</details>
+- [`POST /documents/sendmail/to`](./22-email-sending.md#sendmail-to) — Envío de correo libre personalizado con archivos en base64.
+- [`POST /documents/sendmail/{trackId}`](./22-email-sending.md#sendmail-trackid) — Reenvío de documento validado por CUFE/CUDE.
+- [Registros de Email](./19-email-logs.md) · [Marca Blanca de Correos](./21-email-branding.md)
+:::
 
 <details>
 <summary><span className="badge badge--info margin-right--sm">GET</span> <b>/acquirer</b> — Consulta de Adquirente</summary>

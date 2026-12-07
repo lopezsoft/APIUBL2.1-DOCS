@@ -35,9 +35,9 @@ Incluir en todos los endpoints de esta sección el header: `Authorization: Beare
 
 | Tipo | Correos a los que aplica |
 |---|---|
-| `INVOICE` | Correo de los documentos electrónicos (facturas, notas, documentos soporte…): el que sale con la emisión y el de envío o reenvío con [`POST /documents/sendmail/{trackId}`](./06-queries-status.md#correos-adquirentes). |
+| `INVOICE` | Correo de los documentos electrónicos (facturas, notas, documentos soporte…): el que sale con la emisión y el de envío o reenvío con [`POST /documents/sendmail/{trackId}`](./22-email-sending.md#sendmail-trackid). |
 | `EVENT` | Correos de eventos RADIAN. |
-| `CUSTOM` | Correo libre de [`POST /documents/sendmail/to`](./06-queries-status.md#correos-adquirentes). |
+| `CUSTOM` | Correo libre de [`POST /documents/sendmail/to`](./22-email-sending.md#sendmail-to). |
 
 Cualquier otro valor responde HTTP 422 con `Tipo de correo inválido. Debe ser uno de: INVOICE, EVENT, CUSTOM.`
 

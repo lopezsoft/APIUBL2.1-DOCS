@@ -13,7 +13,7 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: '🧪 Sandbox de Pruebas',
           collapsible: true,
-          collapsed: false,
+          collapsed: true,
           link: {
             type: 'generated-index',
             slug: '/sandbox',
@@ -39,12 +39,12 @@ const sidebars: SidebarsConfig = {
         type: 'generated-index',
         slug: '/endpoints',
         title: 'Referencia de Endpoints API',
-        description: 'Catálogo completo de endpoints RESTful de MATIAS API UBL 2.1 organizados por dominio funcional.',
+        description: 'Catálogo completo de endpoints RESTful de MATIAS API UBL 2.1 organizados por flujo de integración.',
       },
       items: [
         {
           type: 'category',
-          label: '🔐 Autenticación y Cuentas',
+          label: '🔐 Cuenta y Acceso',
           collapsible: true,
           collapsed: false,
           items: [
@@ -56,6 +56,19 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'category',
+          label: '🏛️ Configuración DIAN',
+          collapsible: true,
+          collapsed: true,
+          items: [
+            'endpoints/dian-software',
+            'endpoints/digital-certificate',
+            'endpoints/dian-resolutions',
+            'endpoints/currencies',
+            'endpoints/public-dian',
+          ],
+        },
+        {
+          type: 'category',
           label: '🧾 Emisión de Documentos',
           collapsible: true,
           collapsed: false,
@@ -63,43 +76,55 @@ const sidebars: SidebarsConfig = {
             'endpoints/invoices-pos',
             'endpoints/support-documents',
             'endpoints/payroll',
+            'endpoints/autoincrement',
             'endpoints/bulk-documents',
           ],
         },
         {
           type: 'category',
-          label: '⚡ Consultas, RADIAN y Webhooks',
+          label: '🔍 Consultas y Descargas',
           collapsible: true,
           collapsed: true,
           items: [
             'endpoints/queries-status',
-            'endpoints/events-radian',
-            'endpoints/webhooks',
-            'endpoints/public-dian',
           ],
         },
         {
           type: 'category',
-          label: '⚙️ Configuración DIAN y Correo',
+          label: '📧 Correos Electrónicos',
+          collapsible: true,
+          collapsed: false,
+          items: [
+            'endpoints/email-sending',
+            'endpoints/email-logs',
+            'endpoints/email-branding',
+          ],
+        },
+        {
+          type: 'category',
+          label: '🎨 PDF y Plantillas',
           collapsible: true,
           collapsed: true,
           items: [
-            'endpoints/dian-resolutions',
-            'endpoints/dian-software',
-            'endpoints/digital-certificate',
-            'endpoints/autoincrement',
-            'endpoints/currencies',
             'endpoints/company-templates',
             'endpoints/report-settings',
-            'endpoints/email-logs',
-            'endpoints/email-branding',
+          ],
+        },
+        {
+          type: 'category',
+          label: '⚡ RADIAN y Webhooks',
+          collapsible: true,
+          collapsed: true,
+          items: [
+            'endpoints/events-radian',
+            'endpoints/webhooks',
           ],
         },
       ],
     },
     {
       type: 'category',
-      label: '📐 Estructura y Contratos',
+      label: '📐 Contratos y Respuestas',
       collapsible: true,
       collapsed: false,
       items: [
@@ -118,7 +143,7 @@ const sidebars: SidebarsConfig = {
         description: 'Ejemplos de payloads en formato JSON divididos por categorías de documentos electrónicos.',
       },
       collapsible: true,
-      collapsed: false,
+      collapsed: true,
       items: [
         {
           type: 'category',
@@ -168,9 +193,9 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: '🛠️ Solución de Errores y Guías',
+      label: '🛠️ Errores y Guías',
       collapsible: true,
-      collapsed: false,
+      collapsed: true,
       items: [
         'use-cases/common-errors',
         'interactive-tools',

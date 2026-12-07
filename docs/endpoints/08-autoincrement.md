@@ -376,7 +376,7 @@ El documento reconstruido no conserva la fecha y la hora originales. Si el reenv
 :::
 
 :::caution Datos que el reenvío reconstruye y excluye
-El documento reconstruido **sí conserva** los consorciados (`shareholders`). En cambio, no incluye el bloque `health` del sector salud ni los datos adicionales (`additional_data`, `customer.extra_data` y `lines[].extra_data`). Si el documento lleva estos últimos, no uses este endpoint: envía de nuevo el JSON completo con el mismo número o, en numeración automática, corrígelo con `PATCH /auto-increment/*/{uuid}`.
+El documento reconstruido **sí conserva** los consorciados (`shareholders`) y el ajuste por redondeo (`payable_rounding_amount`). En cambio, no incluye el bloque `health` del sector salud ni los datos adicionales (`additional_data`, `customer.extra_data` y `lines[].extra_data`). Si el documento lleva estos últimos, no uses este endpoint: envía de nuevo el JSON completo con el mismo número o, en numeración automática, corrígelo con `PATCH /auto-increment/*/{uuid}`.
 :::
 
 <details>

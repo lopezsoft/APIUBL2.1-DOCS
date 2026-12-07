@@ -4,6 +4,20 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.0] - 2026-12-06
+
+### Añadido
+* **Redondeo UBL 2.1 (`cbc:PayableRoundingAmount`):** documentación completa de `legal_monetary_totals.payable_rounding_amount` y sus alias (`legal_monetary_totals.rounding` y `rounding` en raíz), orden de precedencia, soporte para valores negativos (excepción DIAN `VLR01`), omisión en XML cuando es `0`, preservación en `POST /documents/{uuid}/resend` y representación PDF. Incluye ejemplo JSON completo en `docs/jsons-billing/invoice-with-rounding.md` y propiedades en `scripts/openapi-overrides.json` y `static/openapi.json`.
+* **Página dedicada de envío de correos (`docs/endpoints/22-email-sending.md`):** separación y documentación detallada con ejemplos cURL/JS/PHP, validaciones de destinatarios/lista de supresión y tabla de errores para `POST /documents/sendmail/to` (`#sendmail-to`) y `POST /documents/sendmail/{trackId}` (`#sendmail-trackid`).
+* **Atajos en buscador `Ctrl+K` (`src/theme/SearchBar/index.tsx`):** nuevos accesos directos curados para `POST /documents/sendmail/to` / `{trackId}` y `payable_rounding_amount` / `rounding` (regla DIAN `FAU14`).
+
+### Modificado
+* **Arquitectura del menú lateral (`sidebars.ts`):** reorganización de `Endpoints API` (conservando `slug: '/endpoints'`) en 7 subcategorías ordenadas por flujo de integración (`Cuenta y Acceso`, `Configuración DIAN`, `Emisión de Documentos`, `Consultas y Descargas`, `Correos Electrónicos`, `PDF y Plantillas`, `RADIAN y Webhooks`) con agrupación de las 3 páginas de correo y colapso por defecto de secciones secundarias.
+* **Etiquetas y enlaces cruzados:** unificación de `sidebar_label` en `docs/billing-fields.md`, `docs/bulk-documents.mdx` (eliminando duplicidad con `Envío Masivo (Bulk)`), `docs/use-cases/common-errors.md` y `docs/endpoints/06-queries-status.md`; actualización de referencias de `sendmail` en `06-queries-status.md`, `19-email-logs.md`, `21-email-branding.md`, `response-json.md`, `common-errors.md` y `simple-invoice.md`.
+* **Fórmula `FAU14` y packs IA (`docs/use-cases/common-errors.md`, `plugins/llms-txt/index.js`):** actualización de la fórmula de `payable_amount` incluyendo `payable_rounding_amount` e inclusión de `endpoints/email-sending`, `endpoints/email-logs` y `endpoints/email-branding` en el pack `radian-bulk-webhooks` y en la tabla principal de endpoints.
+
+---
+
 ## [3.10.0] - 2026-11-09
 
 ### Añadido

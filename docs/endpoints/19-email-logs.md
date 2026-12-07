@@ -23,6 +23,11 @@ Authorization: Bearer {token}
 
 Permite auditar el estado de entrega, rebotes y aperturas de los correos electrónicos enviados a los adquirentes con las representaciones gráficas (PDF) y archivos XML adjuntos.
 
+:::tip Endpoints relacionados de correo
+- [Envío y Reenvío de Correos](./22-email-sending.md) (`POST /documents/sendmail/to` y `POST /documents/sendmail/{trackId}`)
+- [Marca Blanca de Correos](./21-email-branding.md) (personalización de logo, colores y textos)
+:::
+
 ---
 
 ## 📋 Consulta de Logs de Envío {#consulta-logs}

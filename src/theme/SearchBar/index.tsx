@@ -122,6 +122,22 @@ const CURATED_SHORTCUTS: Array<{
     badge: 'Interactivo',
     keywords: ['nit', 'digito verificador', 'modulo 11', 'dv', 'totales', 'calculadora', 'validador json', 'impuestos'],
   },
+  {
+    title: 'Enviar y reenviar correos (POST /documents/sendmail/to y /{trackId})',
+    subtitle: 'Envía correos libres con adjuntos base64 o reenvía un documento validado por CUFE/CUDE',
+    section: 'Correos Electrónicos',
+    url: '/docs/endpoints/email-sending/',
+    badge: 'Correos',
+    keywords: ['sendmail', 'sendmail/to', 'correo', 'email', 'reenviar', 'adjuntos', 'base64', 'trackid', 'custom'],
+  },
+  {
+    title: 'Ajuste por redondeo (payable_rounding_amount / rounding — DIAN FAU14)',
+    subtitle: 'Emite cbc:PayableRoundingAmount (positivo o negativo) para cuadrar totales UBL 2.1',
+    section: 'Emisión · Contratos y JSON',
+    url: '/docs/jsons-billing/invoice-with-rounding/',
+    badge: 'Redondeo',
+    keywords: ['rounding', 'redondeo', 'payable_rounding_amount', 'payableroundingamount', 'fau14', 'vlr01', 'decimales'],
+  },
 ];
 
 function normalizeText(value: string): string {

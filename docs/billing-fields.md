@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-sidebar_label: Campos del Request
+sidebar_label: 📋 Campos del Request
 ---
 
 # 📋 Campos de todos los documentos electrónicos
@@ -82,6 +82,7 @@ sidebar_label: Campos del Request
 | `order_reference`               |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 | `notes`                         |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 | `shareholders`                  |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
+| `rounding` / `payable_rounding_amount` |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 
 <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem', margin: '1.5rem 0'}}>
   <div style={{padding: '0.75rem', backgroundColor: '#f8d7da', borderRadius: '6px', border: '1px solid #dc3545'}}>
@@ -389,12 +390,23 @@ Para procesamiento asíncrono use [`POST /bulk/documents`](/docs/endpoints/bulk-
 
 Indicador reservado para enviar el documento a una cola de procesamiento asíncrono. Omítalo o envíe `0`. En la respuesta de emisión, `send_to_queue` siempre es `0`.
 
-### `rounding` 🟢
+### `rounding` 🟢 {#rounding}
 
-Valor de redondeo aplicado al total del documento (`cbc:PayableRoundingAmount`). _Este campo es opcional_ y debe ser un string con valor flotante. Se utiliza principalmente en **Nómina Electrónica** para ajustar centavos o decimales en el total pagable.
+Valor de redondeo aplicado al total del documento (`cbc:PayableRoundingAmount` en documentos UBL 2.1, o `<Redondeo>` en Nómina Electrónica). _Este campo es opcional_.
 
-:::info Uso principal
-Este campo aplica para documentos de **Nómina Electrónica** (`type_document_id: 13, 14`). En facturación electrónica estándar generalmente no se requiere.
+- **En documentos UBL 2.1** (Factura Electrónica, Exportación, Contingencia, Notas Crédito/Débito, Documento Soporte y POS): funciona como **alias opcional a nivel raíz** del campo recomendado `legal_monetary_totals.payable_rounding_amount` y se emite en `<cac:LegalMonetaryTotal>` (o `<cac:RequestedMonetaryTotal>` en Nota Débito) justo **antes** de `<cbc:PayableAmount>`.
+- **En Nómina Electrónica** (`type_document_id: 13, 14`): se mapea a la etiqueta `<Redondeo>`.
+
+:::info Precedencia, signos y formato (UBL 2.1)
+1. **Campos aceptados y precedencia determinista:**
+   1. `legal_monetary_totals.payable_rounding_amount` *(recomendado / canónico)*
+   2. `legal_monetary_totals.rounding` *(alias anidado)*
+   3. `rounding` *(alias en la raíz del JSON)*
+2. **Signo y formato:** Acepta `string` o `number` numérico con punto decimal (`.`). Admite valores **positivos y negativos** (ej. `"0.76"`, `"-0.24"`), siendo la única excepción permitida a la regla DIAN `VLR01`. Valores no numéricos (ej. `"0,76"`, `"abc"`) responden `HTTP 422`.
+3. **Omisión en cero:** Si se omite o su valor es `0` (`0`, `"0.00"`, `"-0.00"`), la etiqueta `<cbc:PayableRoundingAmount>` **no se emite** en el XML.
+4. **Reenvíos y PDF:** Se conserva automáticamente en `POST /documents/{uuid}/resend` y, cuando es distinto de cero, se muestra la fila condicional **`Ajuste por redondeo`** en las plantillas PDF estándar (incluido el PDF de recepción).
+
+📦 Ver payload completo: [Factura con Redondeo (PayableRoundingAmount)](/docs/jsons-billing/invoice-with-rounding).
 :::
 
 ### `attachments`: **NEW**
@@ -1268,23 +1280,26 @@ Descuentos o cargos **a nivel de factura** que no afectan las bases gravables. L
 
 </details>
 
-### `legal_monetary_totals` 🔴
+### `legal_monetary_totals` 🔴 {#legal_monetary_totals}
 
-Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, descuentos y el total a pagar. La DIAN valida que estos valores sean **matemáticamente consistentes** con las líneas y los impuestos. _Este campo es obligatorio_ y debe ser un objeto.
+Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, descuentos, ajuste por redondeo y el total a pagar. La DIAN valida que estos valores sean **matemáticamente consistentes** con las líneas y los impuestos. _Este campo es obligatorio_ y debe ser un objeto.
 
 <details>
 <summary>📦 <strong>Ejemplo JSON</strong></summary>
 
 ```json
 "legal_monetary_totals": {
-    "line_extension_amount": "50000",
-    "tax_exclusive_amount": "50000",
-    "tax_inclusive_amount": "59500",
+    "line_extension_amount": "202.00",
+    "tax_exclusive_amount": "202.00",
+    "tax_inclusive_amount": "226.24",
     "total_charges": 0,
     "total_allowance": 0,
-    "payable_amount": "59500"
+    "payable_rounding_amount": "0.76",
+    "payable_amount": "227.00"
   }
 ```
+
+> En el XML UBL 2.1, los nodos se emiten en orden estrictamente conforme a `MonetaryTotalType` (`PrepaidAmount` → `PayableRoundingAmount` → `PayableAmount`). Cuando `payable_rounding_amount` (o alias `rounding`) es `0` o se omite, `<cbc:PayableRoundingAmount>` no se genera en el XML.
 
 </details>
 
@@ -1296,7 +1311,7 @@ Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, 
 | `line_extension_amount` | string | Suma de las líneas antes de impuestos **(Valor Bruto)** |
 | `tax_exclusive_amount` | string | Base imponible total. Si no hay impuestos = `"0"` |
 | `tax_inclusive_amount` | string | Valor Bruto + tributos de todas las líneas |
-| `payable_amount` | string | **Total a pagar:** ítems + tributos + cargos globales − descuentos globales |
+| `payable_amount` | string | **Total a pagar (regla DIAN FAU14):** ítems + tributos + cargos globales − descuentos globales ± ajuste por redondeo (`payable_rounding_amount`) |
 
 </details>
 
@@ -1310,6 +1325,8 @@ Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, 
 | `allowance_total_amount` | string | — | Alternativa detallada a `total_allowance` |
 | `charge_total_amount` | string | — | Alternativa detallada a `total_charges` |
 | `pre_paid_amount` | string | — | Anticipos o prepagos que se descuentan del total |
+| `payable_rounding_amount` | string / number | `0` | Ajuste por redondeo (`cbc:PayableRoundingAmount`). **Campo recomendado.** Acepta valores positivos y negativos (excepción DIAN `VLR01`). Si es `0` se omite del XML. [Ver ejemplo](/docs/jsons-billing/invoice-with-rounding) |
+| `rounding` | string / number | `0` | Alias opcional de `payable_rounding_amount` dentro de `legal_monetary_totals` (también aceptado en la raíz del JSON). |
 
 </details>
 

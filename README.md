@@ -1,4 +1,4 @@
-# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.10.0)
+# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.11.0)
 
 Plataforma oficial de documentación técnica y Developer Hub para **MATIAS API v3.0.2 (Anexo Técnico DIAN 1.9 / UBL 2.1)**, optimizada para desarrolladores y agentes de Inteligencia Artificial (**Claude Code, Cursor, Antigravity, GitHub Copilot y Windsurf**).
 
@@ -18,6 +18,12 @@ npm run serve
 ```
 
 ---
+
+## ✨ Novedades v3.11.0
+
+- **Redondeo UBL 2.1 (`cbc:PayableRoundingAmount`):** Soporte documental de `payable_rounding_amount` y alias `rounding`, precedencia, excepción DIAN `VLR01`, fórmula `FAU14`, OpenAPI (`/openapi.json`) y ejemplo completo en `docs/jsons-billing/invoice-with-rounding.md`.
+- **Página Dedicada de Envío y Reenvío de Correos (`docs/endpoints/22-email-sending.md`):** Documentación separada con ejemplos cURL/JS/PHP, validaciones de destinatarios/lista de supresión y manejo de errores para `POST /documents/sendmail/to` y `POST /documents/sendmail/{trackId}`.
+- **Reorganización del Menú Lateral y Buscador `Ctrl+K`:** Menú `Endpoints API` estructurado en 7 categorías por flujo de integración (`sidebars.ts`), etiquetas unificadas en `sidebar_label`, nuevos atajos curados `Ctrl+K` y actualización de packs IA (`plugins/llms-txt/index.js`).
 
 ## ✨ Novedades v3.10.0
 

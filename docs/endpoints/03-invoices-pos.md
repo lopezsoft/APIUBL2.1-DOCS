@@ -54,7 +54,7 @@ Content-Type: application/json
 - Factura contingencia (03, 04)
 
 **Ejemplos de Casos Soportados:**
-- Factura Básica, Decimales, Ajustes.
+- Factura Básica, Decimales, [Ajustes por redondeo](/docs/jsons-billing/invoice-with-rounding) (`payable_rounding_amount` / `rounding`).
 - Factura Sector Salud, Mandatos, Consorciados (`shareholders`), Compra y Venta de Divisas.
 - Factura con Propina, Obsequio (Regalos), Descuentos, Retenciones y Cargos.
 - Facturas en Moneda Extranjera (Euro, USD) y Exportación.

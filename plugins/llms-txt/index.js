@@ -116,6 +116,9 @@ const AI_PACK_DEFINITIONS = [
       'endpoints/webhooks',
       'endpoints/queries-status',
       'endpoints/public-dian',
+      'endpoints/email-sending',
+      'endpoints/email-logs',
+      'endpoints/email-branding',
     ],
   },
   {
@@ -319,7 +322,7 @@ Accept: application/json
    - \`legal_monetary_totals.line_extension_amount\` = suma de \`line_extension_amount\` de todas las líneas.
    - \`legal_monetary_totals.tax_exclusive_amount\` = base imponible total (suma de \`taxable_amount\` o \`line_extension_amount\` menos descuentos globales).
    - \`legal_monetary_totals.tax_inclusive_amount\` = \`tax_exclusive_amount + suma(tax_totals[*].tax_amount)\` (no incluye retenciones \`with_holding_tax_total\`).
-   - \`legal_monetary_totals.payable_amount\` = \`tax_inclusive_amount - AllowanceTotalAmount + ChargeTotalAmount - PrepaidAmount\`.
+   - \`legal_monetary_totals.payable_amount\` = \`tax_inclusive_amount - AllowanceTotalAmount + ChargeTotalAmount + PayableRoundingAmount\` (y \`- PrepaidAmount\` cuando aplique, p. ej. sector salud). \`payable_rounding_amount\` (alias \`rounding\` en \`legal_monetary_totals\` o en raíz) es opcional, acepta positivos y negativos (excepción DIAN \`VLR01\`) y se omite del XML si es \`0\`.
 3. **Exportaciones (\`type_document_id: 8\` o moneda extranjera):**
    - No deben incluir IVA (\`tax_totals: []\`) y requieren moneda distinta de COP (ej. \`currency_id: 272\` para USD) con su tasa de cambio si aplica.
 4. **Sector Salud (Resolución 000948 de 2026 — RIPS):**
@@ -356,6 +359,7 @@ Accept: application/json
 | Eventos RADIAN (Acuse, Recibo, Aceptación, Rechazo) | \`POST /events/{event_code}\` · \`POST /events/ resend\` |
 | Consultar estado de documento | \`GET /documents/{uuid}\` · \`GET /status?prefix={p}&number={n}\` · \`POST /status/document/{trackId}\` |
 | Descargar/Regenerar PDF o XML | \`POST /documents/pdf/{trackId}\` · \`POST /documents/xml/{trackId}\` |
+| Enviar/Reenviar correo electrónico | \`POST /documents/sendmail/to\` · \`POST /documents/sendmail/{trackId}\` |
 | Consultar saldo y consumo de membresía | \`GET /memberships/summary\` |
 
 ## Recursos de Contexto para Agentes de IA

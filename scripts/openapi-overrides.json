@@ -941,6 +941,13 @@
     "schemas": {
       "InvoiceRequest": {
         "properties": {
+          "rounding": {
+            "description": "Alias opcional a nivel raíz del campo payable_rounding_amount dentro de legal_monetary_totals (cbc:PayableRoundingAmount). Acepta valores numéricos positivos o negativos (excepción DIAN VLR01); si es 0 se omite del XML.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
+          },
           "shareholders": {
             "description": "Consorciados o partícipes del emisor (Consorcio o Unión Temporal). Genera el grupo ShareholderParty en el bloque del emisor sin modificar el adquiriente. La suma de participation_percent debe ser 100 y no se permiten NITs (dni) repetidos.",
             "type": "array",
@@ -995,6 +1002,24 @@
           }
         },
         "type": "object"
+      },
+      "LegalMonetaryTotals": {
+        "properties": {
+          "payable_rounding_amount": {
+            "description": "Ajuste opcional por redondeo (cbc:PayableRoundingAmount). Campo recomendado; acepta valores numéricos positivos o negativos (excepción DIAN VLR01). Si es 0 se omite del XML.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
+          },
+          "rounding": {
+            "description": "Alias opcional de payable_rounding_amount dentro de legal_monetary_totals (también aceptado en la raíz del JSON). Precedencia: payable_rounding_amount > rounding anidado > rounding en raíz.",
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "example": 0.76
+          }
+        }
       },
       "InvoiceLine": {
         "properties": {

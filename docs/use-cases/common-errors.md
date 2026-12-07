@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 description: "Guía para identificar y solucionar errores comunes"
-sidebar_label: Errores Comunes
+sidebar_label: ⚠️ Errores Comunes
 ---
 
 # ⚠️ Guía: Errores Comunes y Soluciones
@@ -288,7 +288,8 @@ Uno de los errores más comunes al crear facturas. Revisa las sumatorias de `leg
 
 <div className="doc-formula-box">
   <strong>tax_inclusive_amount</strong> = tax_exclusive_amount + SUMA(tax_totals[*].tax_amount)<br/>
-  <strong>payable_amount</strong> = tax_inclusive_amount
+  <strong>payable_amount</strong> = tax_inclusive_amount − total_allowance + total_charges + payable_rounding_amount<br/>
+  <small><em>Nota:</em> <code>payable_rounding_amount</code> (alias <code>rounding</code>) es opcional, acepta valores positivos o negativos (excepción DIAN <code>VLR01</code>) y emite <code>cbc:PayableRoundingAmount</code> cuando es distinto de <code>0</code>.</small>
 </div>
 
 ### ❌ "Impuesto calculado incorrectamente"
@@ -637,7 +638,7 @@ En producción, cuando la DIAN responde "documento procesado anteriormente" (reg
 
 **Causa:** la DIAN validó el documento, pero falló un paso posterior (PDF, correo o AttachedDocument).
 
-**Solución:** **no reenvíes el documento**: ya es válido. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1` o reenvía el correo con `POST /documents/sendmail/{trackId}`. Ver [Avisos de la respuesta](/docs/response-json#warnings).
+**Solución:** **no reenvíes el documento**: ya es válido. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1` o reenvía el correo con [`POST /documents/sendmail/{trackId}`](/docs/endpoints/email-sending#sendmail-trackid). Ver [Avisos de la respuesta](/docs/response-json#warnings).
 
 ### 📦 Envío masivo: `DUPLICATE_DOCUMENT_UUID` y `POSSIBLY_SENT`
 

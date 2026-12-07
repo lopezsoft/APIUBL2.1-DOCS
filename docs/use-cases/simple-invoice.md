@@ -471,7 +471,7 @@ Con los datos de la respuesta puedes:
 
 ## Paso 7: Enviar Comprobante al Cliente
 
-Si configuraste `send_email: 1`, la API enviará automáticamente. Para enviar nuevamente, usa el CUFE de la factura (`XmlDocumentKey`) como `{trackId}` (ver [envío y reenvío de correos](../endpoints/06-queries-status.md#correos-adquirentes)):
+Si configuraste `send_email: 1`, la API enviará automáticamente. Para enviar nuevamente, usa el CUFE de la factura (`XmlDocumentKey`) como `{trackId}` (ver [envío y reenvío de correos](../endpoints/22-email-sending.md#sendmail-trackid)):
 
 ```bash
 curl -X POST "{{url}}/documents/sendmail/{trackId}" \

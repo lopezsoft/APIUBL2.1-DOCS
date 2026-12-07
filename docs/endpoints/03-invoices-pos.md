@@ -439,12 +439,12 @@ El documento de una respuesta con `warnings` ya tiene una respuesta de la DIAN. 
 
 ### Regla 90 — "Documento procesado anteriormente" {#regla-90}
 
-Solo en producción. Si la DIAN rechaza el envío con la regla 90, la API consulta en la DIAN el documento autorizado antes de responder:
+Solo en producción. Si la DIAN rechaza el envío con la regla 90, la API consulta en la DIAN el documento autorizado (comparando también la cantidad de ítems y el detalle de cada línea UBL: cantidad, subtotal y código) antes de responder:
 
 | Resultado de la consulta | Respuesta |
 |---|---|
 | La DIAN tiene autorizado ese documento | HTTP `200` con el **documento autorizado** (`IsValid: "true"`) y el warning `ALREADY_AUTHORIZED_RECOVERED`. El `message` es: `La DIAN indicó que el documento {número} ya había sido procesado. Se recuperó el documento que la DIAN autorizó (CUFE/CUDE {clave}); no se generó uno nuevo.` |
-| La DIAN autorizó ese número con otro contenido | Rechazo (HTTP `200`, `IsValid: "false"`) con el warning `ALREADY_AUTHORIZED_OTHER_CONTENT`; su texto también va en `message`. |
+| La DIAN autorizó ese número con otro contenido | Rechazo (HTTP `200`, `IsValid: "false"`, o **HTTP `409`** con `code: "ALREADY_AUTHORIZED_OTHER_CONTENT"` si ya existía autorización previa registrada para ese número) sin sobrescribir el registro autorizado ni retransmitir; emite el warning `ALREADY_AUTHORIZED_OTHER_CONTENT` y su texto en `message`. |
 | La DIAN no confirma la clave | Rechazo (HTTP `200`, `IsValid: "false"`) con el warning `ALREADY_PROCESSED_NOT_CONFIRMED`; su texto también va en `message`. |
 | La consulta falla (red, DIAN no disponible) | El rechazo llega tal como lo devolvió la DIAN, sin warning. |
 
@@ -454,10 +454,11 @@ Solo en producción. Cuando reenvías un número cuyo intento anterior se transm
 
 | Estado en la DIAN del intento anterior | Respuesta |
 |---|---|
-| Autorizado con el mismo contenido (número, emisor, tipo, total, adquiriente y, en notas, la factura referenciada) | HTTP `200` con ese documento y el warning `ALREADY_AUTHORIZED_RECOVERED`: `El documento {número} ya estaba autorizado por la DIAN (CUFE/CUDE {clave}). Se devuelve ese documento y no se transmitió de nuevo.` |
+| Autorizado con el mismo contenido (número, emisor, tipo, total, adquiriente, cantidad y detalle de ítems UBL, y factura referenciada en notas) | HTTP `200` con ese documento y el warning `ALREADY_AUTHORIZED_RECOVERED`: `El documento {número} ya estaba autorizado por la DIAN (CUFE/CUDE {clave}). Se devuelve ese documento y no se transmitió de nuevo.` |
+| Autorizado con otro contenido (`MISMATCH`) | **HTTP `409 Conflict`** con `code: "ALREADY_AUTHORIZED_OTHER_CONTENT"`. La API consolida el documento autorizado original, **no** sobrescribe datos ni retransmite; debes emitir el nuevo pedido con el siguiente consecutivo. |
 | La DIAN aún lo está validando | HTTP `409` con `code: "DOCUMENT_IN_VALIDATION"`. No se transmite. |
 | No se pudo confirmar el estado | HTTP `503` con `code: "DIAN_STATUS_UNAVAILABLE"`. No se transmite. |
-| No autorizado, o autorizado con otro contenido | Se transmite normalmente. |
+| No autorizado | Se transmite normalmente. |
 
 La consulta no se hace si la DIAN ya había rechazado esa misma clave. En los casos `409` y `503` el número sigue reservado para ese documento: reintenta en unos minutos con el mismo número.
 
@@ -475,10 +476,11 @@ Por eso, el número de documentos válidos de un periodo puede ser mayor que el 
 | `400` | — | Se envió `send_to_queue: 1` (el envío a cola aún no está habilitado). | Omite el campo. Para procesamiento asíncrono usa [`POST /bulk/documents`](/docs/endpoints/bulk-documents). |
 | `409` | `DOCUMENT_IN_TRANSMISSION` | Otra petición está transmitiendo a la DIAN el mismo documento (empresa, tipo y número). Si ese proceso se interrumpe, el número queda bloqueado como máximo 5 minutos. | Consulta el estado antes de enviarlo de nuevo. |
 | `409` | `DOCUMENT_IN_VALIDATION` | Solo producción. La DIAN aún valida un intento anterior de ese número. | Consulta el estado en unos minutos. |
+| `409` | `ALREADY_AUTHORIZED_OTHER_CONTENT` | Solo producción. Ese número ya fue autorizado por la DIAN con **otros ítems o montos**. La API protege el registro autorizado y no retransmite. | Consulta el documento autorizado o emite el nuevo pedido con otro número. |
 | `409` | — | El `uuid` que enviaste en el body ya pertenece a otro documento de la empresa. En `POST /auto-increment/...` un `uuid` ya registrado responde antes `400` (ver [UUID ya usado](/docs/endpoints/autoincrement#uuid-ya-usado)). | Consulta ese documento o envía un `uuid` nuevo. |
 | `422` | — | Error de validación del JSON (formato estándar con `message` y `errors`). | Corrige el campo indicado. |
 | `503` | `DIAN_STATUS_UNAVAILABLE` | Solo producción. No se pudo confirmar en la DIAN el estado de un intento anterior de ese número. | Reintenta en unos minutos. |
-| `500` (normalmente) | `DOCUMENT_POSSIBLY_SENT` | Falló algo después de iniciar la transmisión (timeout, error al guardar): la DIAN pudo haber recibido el documento. El número se conserva. | Consulta el estado con el `uuid` del envío (`data.uuid`) antes de cualquier reintento. |
+| `500` (normalmente) | `DOCUMENT_POSSIBLY_SENT` | Falló algo después de iniciar la transmisión (timeout, error al guardar): la DIAN pudo haber recibido el documento. El número se conserva y la respuesta incluye `XmlDocumentKey` / `data.document_key`. | Consulta el estado con `data.uuid` o `data.document_key` antes de cualquier reintento. |
 
 Los errores `5xx` incluyen un campo `reference`: compártelo con soporte para ubicar el caso.
 
@@ -543,9 +545,12 @@ Los errores `5xx` incluyen un campo `reference`: compártelo con soporte para ub
   "message": "No se obtuvo una respuesta definitiva para el documento LZT836 y es posible que la DIAN lo haya recibido. No lo emita de nuevo: consulte su estado con el uuid del envío antes de cualquier reintento. Detalle: Error interno del servidor.",
   "reference": "3f2b6c1e-9a4d-4e7b-8c21-5d0f7a9e1b42",
   "code": "DOCUMENT_POSSIBLY_SENT",
+  "XmlDocumentKey": "ad20e8c21f35...",
   "data": {
     "uuid": "0b96bb6e-7dd0-11f0-ba9f-f02f74cac485",
-    "document_number": "LZT836"
+    "document_number": "LZT836",
+    "document_key": "ad20e8c21f35...",
+    "XmlDocumentKey": "ad20e8c21f35..."
   }
 }
 ```

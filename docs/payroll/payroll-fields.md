@@ -392,6 +392,7 @@ A continuación se describen los campos que componen la nómina electrónica.
 ### Horas Extras Nocturnas (`HENs`), Horas de Recargo Nocturno (`HRNs`), Horas Extras Diurnas en Día Festivo (`HEDDFs`), etc.
 
 - Cada tipo de hora extra o recargo tiene campos para `start_time`, `final_hour`, `amount`, `percentage`, y `payment`, adaptándose según el tipo específico.
+- **Formato de `@Porcentaje` en XML:** la API normaliza automáticamente `percentage` a **2 decimales** (`0.00`, longitud decimal de 4 a 6 caracteres exigida por la DIAN) en los 7 nodos (`HED`, `HEN`, `HRN`, `HEDDF`, `HRDDF`, `HENDF`, `HRNDF`), incluidos los porcentajes de la **Ley 2466 de 2025**.
 
 ### Vacaciones (`vacations`)
 
@@ -457,13 +458,17 @@ teletrabajo (`teleworking`), bonificación por retiro (`withdrawal_bonus`), inde
 
 ### Salud (`health`)
 
-- `percentage`: STRING. Porcentaje de deducción por concepto de salud.
-- `deduction`: STRING. Monto deducido por salud.
+- `percentage`: STRING (`numeric|min:0`). Porcentaje de deducción por concepto de salud.
+- `deduction`: STRING (`numeric|min:0`). Monto deducido por salud.
 
 ### Fondo de Pensiones (`pension_fund`)
 
-- `percentage`: STRING. Porcentaje de deducción por fondo de pensiones.
-- `deduction`: STRING. Monto deducido por fondo de pensiones.
+- `percentage`: STRING (`numeric|min:0`). Porcentaje de deducción por fondo de pensiones.
+- `deduction`: STRING (`numeric|min:0`). Monto deducido por fondo de pensiones.
+
+:::info Nodos `<Salud>` y `<FondoPension>` obligatorios en `0.00`
+Tanto `<Salud>` como `<FondoPension>` se emiten obligatoriamente en el XML **incluso cuando ambos valores (`percentage` y `deduction`) son `0.00`** (por ejemplo en pensionados activos o aprendices), evitando los rechazos DIAN **`ZB01`**, **`NIE164`** y **`NIE166`**.
+:::
 
 ### Fondo de Solidaridad Pensional (`fundSP`)
 

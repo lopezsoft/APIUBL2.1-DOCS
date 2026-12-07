@@ -336,7 +336,7 @@ Para acceder y utilizar los servicios de la API, el primer paso es registrarse e
 | `email` | `string` | ✅ Sí | Correo electrónico válido y con dominio existente (máx. 255). Único | `"usuario@miempresa.com"` |
 | `password` | `string` | ✅ Sí | Contraseña (mínimo 8 caracteres) | `"MiPassword123!"` |
 | `password_confirmation` | `string` | ✅ Sí | Confirmación de la contraseña | `"MiPassword123!"` |
-| `dni` | `string` | ✅ Sí | NIT o documento, **solo dígitos** (sin dígito de verificación, puntos ni guiones), máx. 15. Único. El DV lo calcula la API | `"900123456"` |
+| `dni` | `string` | ✅ Sí | NIT o documento, **solo dígitos** (sin dígito de verificación, puntos ni guiones), máx. 15. Único. El DV lo calcula la API (rechaza NITs jurídicos de 10 dígitos `8xxxxxxxxD` / `9xxxxxxxxD` que incluyan el DV pegado) | `"900123456"` |
 
 **Campos opcionales** (si no se envían, se usa el valor por defecto):
 

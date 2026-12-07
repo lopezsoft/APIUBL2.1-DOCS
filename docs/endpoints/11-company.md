@@ -588,7 +588,7 @@ Crea el usuario y la empresa del cliente y los vincula a tu cuenta principal. To
 | `email` | string | ✅ | Correo del usuario y de la empresa. Máx. 255. Debe ser válido, con dominio existente, y no estar registrado. |
 | `password` | string | ✅ | Mínimo 8 caracteres. |
 | `password_confirmation` | string | ✅ | Debe coincidir con `password`. |
-| `dni` | string | ✅ | NIT **solo dígitos** (sin `dv`, puntos ni guiones). Máx. 15. No debe estar registrado. El `dv` lo calcula la API. |
+| `dni` | string | ✅ | NIT **solo dígitos** (sin `dv`, puntos ni guiones). Máx. 15. No debe estar registrado. El `dv` lo calcula la API (rechaza con `422` NITs jurídicos de 10 dígitos `8xxxxxxxxD` / `9xxxxxxxxD` que traigan el DV pegado). |
 | `country_id` | integer | No | Default `45`. |
 | `city_id` | integer | No | Default `149`. |
 | `identity_document_id` | integer | No | Default `3`. |

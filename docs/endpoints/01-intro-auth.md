@@ -694,6 +694,13 @@ Accept: application/json
 | `name` | `string` | ✅ Sí | Nombre descriptivo (máx. 100). Solo letras sin tilde, números, espacios, guiones (`-`), guiones bajos (`_`) y puntos |
 | `description` | `string` | No | Descripción del uso del token (máx. 500) |
 | `expires_in_days` | `integer` | No | Días de vigencia, de 1 a 365. Por defecto, 90 |
+| `scopes` | `array<string>` | No | Permisos limitados del token. Valor admitido: `["reception-connector"]`. Si se omite, el token tiene acceso completo. |
+
+:::info Token restringido para Conector DIAN (`scopes: ["reception-connector"]`)
+Cuando envías `"scopes": ["reception-connector"]`:
+- El token queda limitado **exclusivamente** a `GET /events/mailbox/address`, `POST /events/import-excel` y `POST /events/import-bulk-keys`. Cualquier otra ruta responde **HTTP 403** con `reason_code: "TOKEN_SCOPE_FORBIDDEN"`.
+- Al crearlo, se **revocan automáticamente** los tokens anteriores del mismo usuario con el scope `reception-connector` (rotación segura).
+:::
 
 :::caution Límite diario
 Cada usuario puede crear hasta **10 tokens por día**. Al superarlo, la API responde **HTTP 429**.

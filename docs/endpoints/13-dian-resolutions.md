@@ -412,7 +412,7 @@ pm.request.headers.add({key: 'Content-Type', value: 'application/json'});
 | `range_from` | integer | ✅ Sí | Número inicial del rango autorizado. |
 | `range_up` | integer | ✅ Sí | Número final del rango autorizado. |
 | `date_from` | string | ✅ Sí | Vigencia desde (`YYYY-MM-DD`). |
-| `date_up` | string | ✅ Sí | Vigencia hasta (`YYYY-MM-DD`). |
+| `date_up` | string | ✅ Sí | Vigencia hasta (`YYYY-MM-DD`). Cubre hasta el final del último día (`23:59:59`), permitiendo emitir en la fecha de vencimiento. |
 | `initial_number` | integer | ✅ Sí | Consecutivo inicial de emisión. |
 | `active` | integer | ✅ Sí | `1` Activa, `0` Inactiva. |
 | `headerline1` · `headerline2` | string | No | Encabezados en el PDF. |

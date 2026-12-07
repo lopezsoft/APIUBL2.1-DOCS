@@ -138,6 +138,22 @@ const CURATED_SHORTCUTS: Array<{
     badge: 'Redondeo',
     keywords: ['rounding', 'redondeo', 'payable_rounding_amount', 'payableroundingamount', 'fau14', 'vlr01', 'decimales'],
   },
+  {
+    title: 'Evento 034 — Aceptación Tácita del Emisor (POST /events/tacit-acceptance/{trackId})',
+    subtitle: 'Emite el evento 034 ante la DIAN tras > 3 días hábiles colombianos desde el evento 032',
+    section: 'RADIAN · Webhooks',
+    url: '/docs/endpoints/events-radian/#evento-034-aceptacion-tacita',
+    badge: 'RADIAN 034',
+    keywords: ['034', 'tacit-acceptance', 'aceptacion tacita', 'radian', 'emisor', 'dias habiles', 'lgc14'],
+  },
+  {
+    title: 'Retenciones en cabecera y líneas (tax_retentions y regla DSAY13)',
+    subtitle: 'Reporta ReteIVA (5), ReteRenta (6) y ReteICA (7) con deduplicación cruzada; DS no admite ReteICA',
+    section: 'Emisión · Contratos y JSON',
+    url: '/docs/billing-fields/#tax_retentions',
+    badge: 'Retenciones',
+    keywords: ['tax_retentions', 'retenciones', 'reteiva', 'reterenta', 'reteica', 'dsay13', 'withholdingtaxtotal'],
+  },
 ];
 
 function normalizeText(value: string): string {

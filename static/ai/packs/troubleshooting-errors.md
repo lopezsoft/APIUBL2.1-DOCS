@@ -2,7 +2,7 @@
 
 > Guía de errores 401/404/409/422/503, manejo de concurrencia (Regla 90, DOCUMENT_POSSIBLY_SENT), configuración DIAN, Casas de Software y Glosario.
 
-- **Versión API:** v3.10.0
+- **Versión API:** v3.12.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/troubleshooting-errors.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -11,9 +11,9 @@
 
 - [Empresa](https://docs.matias-api.com/docs/endpoints/company.md)
 - [Gestión de Membresías y Consumo](https://docs.matias-api.com/docs/endpoints/memberships-health.md)
-- [Resoluciones DIAN](https://docs.matias-api.com/docs/endpoints/dian-resolutions.md)
 - [Software DIAN](https://docs.matias-api.com/docs/endpoints/dian-software.md)
 - [Certificado de Firma Digital](https://docs.matias-api.com/docs/endpoints/digital-certificate.md)
+- [Resoluciones DIAN](https://docs.matias-api.com/docs/endpoints/dian-resolutions.md)
 - [API de Autoincremento](https://docs.matias-api.com/docs/endpoints/autoincrement.md)
 - [Respuestas de la API](https://docs.matias-api.com/docs/response-json.md)
 - [Guía: Errores Comunes y Soluciones](https://docs.matias-api.com/docs/use-cases/common-errors.md)
@@ -537,7 +537,7 @@ Crea el usuario y la empresa del cliente y los vincula a tu cuenta principal. To
 | `email` | string | ✅ | Correo del usuario y de la empresa. Máx. 255. Debe ser válido, con dominio existente, y no estar registrado. |
 | `password` | string | ✅ | Mínimo 8 caracteres. |
 | `password_confirmation` | string | ✅ | Debe coincidir con `password`. |
-| `dni` | string | ✅ | NIT **solo dígitos** (sin `dv`, puntos ni guiones). Máx. 15. No debe estar registrado. El `dv` lo calcula la API. |
+| `dni` | string | ✅ | NIT **solo dígitos** (sin `dv`, puntos ni guiones). Máx. 15. No debe estar registrado. El `dv` lo calcula la API (rechaza con `422` NITs jurídicos de 10 dígitos `8xxxxxxxxD` / `9xxxxxxxxD` que traigan el DV pegado). |
 | `country_id` | integer | No | Default `45`. |
 | `city_id` | integer | No | Default `149`. |
 | `identity_document_id` | integer | No | Default `3`. |
@@ -1579,525 +1579,6 @@ Indica cuántas veces se ha enviado por correo un documento y cuántos reenvíos
 
 ---
 
-<!-- Fuente: https://docs.matias-api.com/docs/endpoints/dian-resolutions -->
-
-# 📄 Resoluciones DIAN
-
-:::warning Autenticación Requerida
-Incluir en todos los endpoints de esta sección el header: `Authorization: Bearer {token}`
-:::
-
-:::info Parámetro Multi-Tenant: `client_uuid`
-Si operas como **Casa de Software**, puedes administrar las resoluciones de tus empresas cliente agregando `?client_uuid={{client_uuid}}`.
-
-```http
-GET {{url}}/company/customers
-Authorization: Bearer {token}
-```
-
-:::
-
-:::tip Tipos de documento (`type_document_id`)
-El `type_document_id` de una resolución es el mismo que envías al emitir el documento, y con él la API busca la resolución al numerar. Valores habituales:
-
-| `type_document_id` | Documento |
-|---|---|
-| `7` | Factura electrónica |
-| `8` | Factura de exportación |
-| `9` · `10` | Factura por contingencia (facturador · DIAN) |
-| `4` · `5` | Nota débito · Nota crédito |
-| `11` | Documento soporte |
-| `15` | Nota de ajuste del documento soporte |
-| `20` | POS electrónico |
-| `93` · `94` | Nota débito · Nota crédito POS electrónico |
-| `25`, `27`, `30` … `60` | Otros documentos equivalentes electrónicos |
-
-Los valores `1` y `3` no son tipos de documento: una resolución creada con ellos nunca la encuentra la emisión.
-:::
-
----
-
-## 📋 Consulta y Sincronización
-
-**GET /resolutions — Listar Resoluciones**
-
-```http
-GET {{url}}/resolutions?query=FV&active=1&limit=15&page=1&client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Descripción:** Retorna, paginadas, las resoluciones de la empresa, con un filtro opcional por término de búsqueda.
-
-**Parámetros:**
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `query` | query | No | Coincidencia parcial en prefijo, número de resolución, nombre (`invoice_name`) o nombre del tipo de documento. También se acepta como `search`, `searchQuery` o `searchParam`. |
-| `active` | query | No | `1` (default) resoluciones activas, `0` resoluciones inactivas (incluidas las eliminadas con `DELETE`). |
-| `limit` | query | No | Registros por página. Default `15`. |
-| `page` | query | No | Página. |
-| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json title="Respuesta (extracto)"
-{
-  "dataRecords": {
-    "current_page": 1,
-    "data": [
-      {
-        "id": 813,
-        "type_document_id": 7,
-        "resolution_number": "18764074347312",
-        "prefix": "FV",
-        "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
-        "range_from": 1,
-        "range_up": 5000000,
-        "date_from": "2024-01-01",
-        "date_up": "2025-12-31",
-        "initial_number": 1,
-        "active": 1
-      }
-    ],
-    "per_page": 15,
-    "total": 1
-  },
-  "success": true
-}
-```
-
-**GET /resolutions/{id} — Obtener Resolución por ID**
-
-```http
-GET {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Parámetros:**
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `id` | path | ✅ Sí | ID numérico de la resolución. |
-| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json title="Respuesta (extracto)"
-{
-  "dataRecords": {
-    "data": {
-      "id": 813,
-      "type_document_id": 7,
-      "prefix": "FV",
-      "resolution_number": "18764074347312",
-      "range_from": 1,
-      "range_up": 5000000,
-      "date_from": "2024-01-01",
-      "date_up": "2025-12-31",
-      "initial_number": 1,
-      "active": 1
-    }
-  },
-  "success": true
-}
-```
-
-**❌ Resolución no encontrada (HTTP 404)**
-
-```json
-{
-  "message": "No se encontró la resolución con ID: 813 para la empresa con ID: 1262.",
-  "success": false
-}
-```
-
-**GET /numbering-range — Sincronizar Resoluciones con DIAN**
-
-```http
-GET {{url}}/numbering-range?type_id=1&sync=1&client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Descripción:** Consulta en la DIAN los rangos de numeración autorizados para el software de la empresa y, si ese software está en **producción**, los sincroniza con las resoluciones de la empresa. Requiere un certificado digital válido.
-
-**Parámetros:**
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `type_id` | query | No | Software de la empresa con el que se consulta: `1` Facturación (default), `3` Documento Soporte, `4` POS / Documento equivalente. Omitirlo equivale a `1`. La nómina electrónica no maneja rangos de numeración. |
-| `sync` | query | No | `1` (default) sincroniza las resoluciones; `0` solo consulta. |
-| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
-
-**Cómo sincroniza:**
-
-- Solo si el software tiene `environment_id` `1` (producción) y `sync` está activo. En otro caso `sync` es `null`.
-- Con `type_id=1`, cada rango con `TechnicalKey` se guarda como factura electrónica (`type_document_id` `7`) y cada rango sin `TechnicalKey` como documento soporte (`11`). Con `type_id=3` se guarda como `11` y con `type_id=4` como `20`.
-- Cada rango se busca por tipo de documento, prefijo y número de resolución: si existe se actualiza (conserva su `initial_number`); si no, se crea con `initial_number` igual al `FromNumber` de la DIAN. En ambos casos queda activo.
-- Una numeración sin prefijo se sincroniza con prefijo vacío. Un rango sin `ResolutionNumber` no se guarda y se cuenta como fallido (`ResolutionNumber vacío en respuesta DIAN`).
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json
-{
-  "message": "Consulta generada con éxito",
-  "ResponseDian": {
-    "Envelope": {
-      "Body": {
-        "GetNumberingRangeResponse": {
-          "GetNumberingRangeResult": {
-            "OperationCode": "100",
-            "OperationDescription": "Acción completada OK.",
-            "ResponseList": {
-              "NumberRangeResponse": [
-                {
-                  "ResolutionNumber": "18764112492320",
-                  "ResolutionDate": "2026-07-14",
-                  "Prefix": "LZT",
-                  "FromNumber": "5000",
-                  "ToNumber": "10000",
-                  "ValidDateFrom": "2026-07-14",
-                  "ValidDateTo": "2028-07-14",
-                  "TechnicalKey": "20e961ce6420ef81a1dd2190c33234d22254cf719dd726da7fff7047c0bdda91"
-                }
-              ]
-            }
-          }
-        }
-      }
-    }
-  },
-  "sync": {
-    "created": 1,
-    "updated": 0,
-    "failed": 0,
-    "errors": [],
-    "total": 1
-  },
-  "success": true
-}
-```
-
-| Campo de `sync` | Descripción |
-|---|---|
-| `created` · `updated` · `failed` | Resoluciones creadas, actualizadas y fallidas. |
-| `errors` | Detalle de los fallos: `{ "resolution_number": "...", "error": "..." }` o `{ "error": "..." }`. |
-| `total` | Rangos recibidos de la DIAN. |
-| `skipped` · `reason` | Solo aparecen cuando no se sincronizó nada: la respuesta de la DIAN no se pudo leer, no trajo rangos o su `OperationCode` no es `100`. `reason` explica el motivo. |
-
----
-
-## ⚙️ Configuración Manual
-
-**POST /resolutions — Crear Resolución Manual**
-
-```http
-POST {{url}}/resolutions?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Descripción:** Crea manualmente una resolución de facturación en la plataforma.
-
-:::info 💡 Guía para Desarrolladores — Formato del Payload `records`
-Este endpoint recibe los datos encapsulados dentro de la propiedad **`records`** como una cadena JSON serializada (`stringified JSON`).
-:::
-
-**JavaScript / Node.js**
-
-```javascript
-import axios from 'axios';
-
-const records = {
-  type_document_id: 7,               // 7: Factura, 11: Doc Soporte, 4: Nota Débito, 5: Nota Crédito, 20: POS
-  resolution_number: "18763005880468",// Número de resolución DIAN
-  prefix: "FV",                      // Prefijo (opcional)
-  invoice_name: "FACTURA ELECTRÓNICA DE VENTA",
-  range_from: 1,                     // Rango inicial
-  range_up: 10000,                   // Rango final
-  date_from: "2026-01-01",           // Vigencia desde (YYYY-MM-DD)
-  date_up: "2028-12-31",             // Vigencia hasta (YYYY-MM-DD)
-  initial_number: 1,                 // Consecutivo inicial
-  headerline1: "Encabezado",         // Opcional
-  headerline2: "Línea 2",            // Opcional
-  active: 1,                         // 1: Activa, 0: Inactiva
-  technical_key: "clave_tecnica_dian"// Clave técnica DIAN (opcional)
-};
-
-const response = await axios.post(`${url}/resolutions`, {
-  records: JSON.stringify(records)
-}, {
-  headers: {
-    'Authorization': 'Bearer ' + token,
-    'Content-Type': 'application/json'
-  }
-});
-```
-
-**PHP (cURL)**
-
-```php
-<?php
-$records = [
-    'type_document_id'  => 7,
-    'resolution_number' => '18763005880468',
-    'prefix'            => 'FV',
-    'invoice_name'      => 'FACTURA ELECTRÓNICA DE VENTA',
-    'range_from'        => 1,
-    'range_up'          => 10000,
-    'date_from'         => '2026-01-01',
-    'date_up'           => '2028-12-31',
-    'initial_number'    => 1,
-    'active'            => 1,
-    'technical_key'     => 'clave_tecnica_dian',
-];
-
-$payload = json_encode(['records' => json_encode($records)]);
-
-$ch = curl_init("{$url}/resolutions");
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => $payload,
-    CURLOPT_HTTPHEADER     => [
-        'Authorization: Bearer ' . $token,
-        'Content-Type: application/json'
-    ],
-]);
-
-$response = curl_exec($ch);
-curl_close($ch);
-```
-
-**Python**
-
-```python
-import json
-import requests
-
-records = {
-    "type_document_id": 7,
-    "resolution_number": "18763005880468",
-    "prefix": "FV",
-    "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
-    "range_from": 1,
-    "range_up": 10000,
-    "date_from": "2026-01-01",
-    "date_up": "2028-12-31",
-    "initial_number": 1,
-    "active": 1,
-    "technical_key": "clave_tecnica_dian"
-}
-
-response = requests.post(
-    f"{url}/resolutions",
-    json={"records": json.dumps(records)},
-    headers={
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json"
-    }
-)
-```
-
-**C# / .NET**
-
-```csharp
-using System.Text.Json;
-using System.Net.Http.Headers;
-
-var records = new {
-    type_document_id = 7,
-    resolution_number = "18763005880468",
-    prefix = "FV",
-    invoice_name = "FACTURA ELECTRÓNICA DE VENTA",
-    range_from = 1,
-    range_up = 10000,
-    date_from = "2026-01-01",
-    date_up = "2028-12-31",
-    initial_number = 1,
-    active = 1,
-    technical_key = "clave_tecnica_dian"
-};
-
-var client = new HttpClient();
-client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-var response = await client.PostAsJsonAsync($"{url}/resolutions", new {
-    records = JsonSerializer.Serialize(records)
-});
-```
-
-**Postman**
-
-```javascript
-const records = {
-    type_document_id: 7,
-    resolution_number: "18763005880468",
-    prefix: "FV",
-    invoice_name: "FACTURA ELECTRÓNICA DE VENTA",
-    range_from: 1,
-    range_up: 10000,
-    date_from: "2026-01-01",
-    date_up: "2028-12-31",
-    initial_number: 1,
-    active: 1,
-    technical_key: "clave_tecnica_dian"
-};
-
-const payload = { records: JSON.stringify(records) };
-pm.request.body.mode = 'raw';
-pm.request.body.raw = JSON.stringify(payload);
-pm.request.headers.add({key: 'Content-Type', value: 'application/json'});
-```
-
-**Propiedades de `records`:**
-| Campo | Tipo | Requerido | Descripción |
-|---|---|---|---|
-| `type_document_id` | integer | ✅ Sí | Tipo de documento: `7` Factura electrónica, `11` Documento soporte, `4` Nota débito, `5` Nota crédito, `20` POS electrónico (ver la tabla de tipos al inicio de la página). |
-| `resolution_number` | string | ✅ Sí | Número de resolución otorgado por la DIAN. Máx. 20 caracteres. |
-| `prefix` | string | No | Prefijo autorizado (ej. `FV`, `NC`, `DS`). Máx. 20 caracteres. Si se omite, se guarda vacío. |
-| `invoice_name` | string | ✅ Sí | Título impreso del documento. Máx. 120 caracteres. |
-| `range_from` | integer | ✅ Sí | Número inicial del rango autorizado. |
-| `range_up` | integer | ✅ Sí | Número final del rango autorizado. |
-| `date_from` | string | ✅ Sí | Vigencia desde (`YYYY-MM-DD`). |
-| `date_up` | string | ✅ Sí | Vigencia hasta (`YYYY-MM-DD`). |
-| `initial_number` | integer | ✅ Sí | Consecutivo inicial de emisión. |
-| `active` | integer | ✅ Sí | `1` Activa, `0` Inactiva. |
-| `headerline1` · `headerline2` | string | No | Encabezados en el PDF. |
-| `footline1` … `footline4` | string | No | Pies de página en el PDF. |
-| `technical_key` | string | No | Clave técnica DIAN. |
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json title="Respuesta (extracto)"
-{
-  "message": "Registro creado correctamente.",
-  "record": {
-    "id": 814,
-    "company_id": 1262,
-    "type_document_id": 7,
-    "prefix": "FV",
-    "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
-    "range_from": 1,
-    "range_up": 10000,
-    "initial_number": 1,
-    "date_from": "2026-01-01",
-    "date_up": "2028-12-31",
-    "resolution_number": "18763005880468",
-    "technical_key": "clave_tecnica_dian",
-    "active": 1
-  },
-  "success": true
-}
-```
-
-La respuesta es `200`, no `201`. `record` es la resolución creada, con su `id`.
-
-**❌ Error de Validación (HTTP 422)**
-
-Si `records` falta o no es texto JSON, la respuesta es `422` con `El campo records es requerido` o `El campo records debe ser un JSON válido`. Si faltan campos requeridos o exceden su longitud:
-
-```json
-{
-  "message": "Validación fallida (and 1 more errors)",
-  "errors": {
-    "invoice_name": ["El campo invoice_name es requerido"],
-    "range_up": ["El campo range_up es requerido"]
-  },
-  "success": false
-}
-```
-
-Con un solo error, `message` es `Validación fallida`.
-
-**❌ Resolución Duplicada (HTTP 400)**
-
-Ya existe en la empresa una resolución con el mismo tipo de documento, número y prefijo. La comprobación incluye las resoluciones inactivas, también las eliminadas con `DELETE` (el borrado es lógico). Para volver a usar una de ellas, búscala con `GET /resolutions?active=0` y reactívala con `PUT /resolutions/{id}` enviando `active` `1`. El mensaje incluye un salto de línea y espacios entre `y` y `prefijo`:
-
-```json
-{
-  "message": "Ya existe una resolución con el mismo número(18763005880468) y\n                prefijo(FV). Por favor verifique",
-  "success": false
-}
-```
-
-**PUT /resolutions/{id} — Actualizar Resolución**
-
-```http
-PUT {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Parámetros:**
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `id` | path | ✅ Sí | ID numérico de la resolución a actualizar. |
-| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
-
-**Body (JSON):** `records` serializado como texto JSON, con el mismo esquema que `POST /resolutions`.
-
-:::warning Envía la resolución completa
-- `type_document_id`, `invoice_name`, `range_from`, `range_up`, `date_from` y `date_up` deben venir siempre; si falta alguno, la respuesta es `500` (`Server Error`).
-- Los demás campos que no envíes **se sobrescriben** con su valor por defecto: `prefix`, `resolution_number`, `technical_key`, encabezados y pies quedan vacíos, `initial_number` en `1` y `active` en `1`.
-- `type_document_id` **no se puede cambiar**: se ignora. `resolution_number` y `prefix` sí se actualizan.
-:::
-
-```json
-{
-  "records": "{\"type_document_id\":7,\"resolution_number\":\"18763005880468\",\"prefix\":\"FV\",\"invoice_name\":\"FACTURA ELECTRÓNICA DE VENTA\",\"range_from\":1,\"range_up\":20000,\"date_from\":\"2026-01-01\",\"date_up\":\"2028-12-31\",\"initial_number\":1,\"active\":1,\"technical_key\":\"clave_tecnica_dian\"}"
-}
-```
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json
-{
-  "success": true
-}
-```
-
-**❌ Errores**
-
-| Status | Mensaje | Causa |
-|:---:|---|---|
-| `422` | `El campo records es requerido` · `El campo records debe ser un JSON válido` | Falta `records` o no es texto JSON. |
-| `422` | `Validación fallida` | `invoice_name` o `resolution_number` vienen vacíos o exceden su longitud (120 y 20), o `prefix` excede 20 caracteres. Trae `errors` por campo y `success: false`. |
-| `500` | `Server Error` | Falta alguno de los campos que deben venir siempre, o el `{id}` no existe. |
-
-**DELETE /resolutions/{id} — Eliminar Resolución**
-
-```http
-DELETE {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-Content-Type: application/json
-```
-
-**Descripción:** Borrado lógico: la resolución queda inactiva (`active` `0`) y pasa a listarse con `GET /resolutions?active=0`.
-
-**Parámetros:**
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `id` | path | ✅ Sí | ID numérico de la resolución a eliminar. |
-| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json
-{
-  "success": true
-}
-```
-
-**❌ Resolución no encontrada (HTTP 404)**
-
-```json
-{
-  "message": "No se encontró la resolución con ID: 813 para la empresa: EMPRESA EJEMPLO S.A.S.",
-  "success": false
-}
-```
-
----
-
 <!-- Fuente: https://docs.matias-api.com/docs/endpoints/dian-software -->
 
 # 💻 Software DIAN
@@ -2612,7 +2093,9 @@ Content-Type: application/json
 
 | Campo | Tipo | Requerido | Descripción |
 |---|---|---|---|
-| `software_id` | integer | ✅ Sí | ID del software DIAN registrado con el que se iniciará la habilitación. |
+| `software_id` | integer | ✅ Sí | ID del software DIAN en habilitación con `testsetid` configurado. |
+| `companyId` | string (UUID) | No | UUID de una sub-cuenta cliente propia (Casa de Software). |
+| `client_uuid` | string (UUID) | No | Alias de `companyId` para operar sobre una sub-cuenta cliente propia. |
 
 **✅ Respuesta Exitosa (HTTP 200)**
 
@@ -2715,6 +2198,10 @@ Content-Type: application/json
 El body lleva una sola propiedad, `records`, cuyo valor es un **JSON serializado como texto** con las propiedades `data`, `password` y `description`.
 
 El archivo binario `.p12` o `.pfx` debe convertirse a **Base64** y enviarse en la propiedad `data` **con el prefijo Data URI** `data:application/x-pkcs12;base64,`. La API descarta todo lo que va hasta la primera coma: sin el prefijo, el Base64 llega recortado y el certificado no se puede leer.
+:::
+
+:::warning Validación del titular del certificado
+Tanto al cargar (`POST /certificate`) como al actualizar (`PUT /certificate/{id}`), el certificado `.p12`/`.pfx` **debe corresponder al NIT de la empresa** emisora. Si el titular del certificado pertenece a otro NIT, la API rechaza el archivo.
 :::
 
 **JavaScript / Node.js**
@@ -2969,6 +2456,525 @@ Content-Type: application/json
     }
   },
   "success": true
+}
+```
+
+---
+
+<!-- Fuente: https://docs.matias-api.com/docs/endpoints/dian-resolutions -->
+
+# 📄 Resoluciones DIAN
+
+:::warning Autenticación Requerida
+Incluir en todos los endpoints de esta sección el header: `Authorization: Bearer {token}`
+:::
+
+:::info Parámetro Multi-Tenant: `client_uuid`
+Si operas como **Casa de Software**, puedes administrar las resoluciones de tus empresas cliente agregando `?client_uuid={{client_uuid}}`.
+
+```http
+GET {{url}}/company/customers
+Authorization: Bearer {token}
+```
+
+:::
+
+:::tip Tipos de documento (`type_document_id`)
+El `type_document_id` de una resolución es el mismo que envías al emitir el documento, y con él la API busca la resolución al numerar. Valores habituales:
+
+| `type_document_id` | Documento |
+|---|---|
+| `7` | Factura electrónica |
+| `8` | Factura de exportación |
+| `9` · `10` | Factura por contingencia (facturador · DIAN) |
+| `4` · `5` | Nota débito · Nota crédito |
+| `11` | Documento soporte |
+| `15` | Nota de ajuste del documento soporte |
+| `20` | POS electrónico |
+| `93` · `94` | Nota débito · Nota crédito POS electrónico |
+| `25`, `27`, `30` … `60` | Otros documentos equivalentes electrónicos |
+
+Los valores `1` y `3` no son tipos de documento: una resolución creada con ellos nunca la encuentra la emisión.
+:::
+
+---
+
+## 📋 Consulta y Sincronización
+
+**GET /resolutions — Listar Resoluciones**
+
+```http
+GET {{url}}/resolutions?query=FV&active=1&limit=15&page=1&client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Descripción:** Retorna, paginadas, las resoluciones de la empresa, con un filtro opcional por término de búsqueda.
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `query` | query | No | Coincidencia parcial en prefijo, número de resolución, nombre (`invoice_name`) o nombre del tipo de documento. También se acepta como `search`, `searchQuery` o `searchParam`. |
+| `active` | query | No | `1` (default) resoluciones activas, `0` resoluciones inactivas (incluidas las eliminadas con `DELETE`). |
+| `limit` | query | No | Registros por página. Default `15`. |
+| `page` | query | No | Página. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json title="Respuesta (extracto)"
+{
+  "dataRecords": {
+    "current_page": 1,
+    "data": [
+      {
+        "id": 813,
+        "type_document_id": 7,
+        "resolution_number": "18764074347312",
+        "prefix": "FV",
+        "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
+        "range_from": 1,
+        "range_up": 5000000,
+        "date_from": "2024-01-01",
+        "date_up": "2025-12-31",
+        "initial_number": 1,
+        "active": 1
+      }
+    ],
+    "per_page": 15,
+    "total": 1
+  },
+  "success": true
+}
+```
+
+**GET /resolutions/{id} — Obtener Resolución por ID**
+
+```http
+GET {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `id` | path | ✅ Sí | ID numérico de la resolución. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json title="Respuesta (extracto)"
+{
+  "dataRecords": {
+    "data": {
+      "id": 813,
+      "type_document_id": 7,
+      "prefix": "FV",
+      "resolution_number": "18764074347312",
+      "range_from": 1,
+      "range_up": 5000000,
+      "date_from": "2024-01-01",
+      "date_up": "2025-12-31",
+      "initial_number": 1,
+      "active": 1
+    }
+  },
+  "success": true
+}
+```
+
+**❌ Resolución no encontrada (HTTP 404)**
+
+```json
+{
+  "message": "No se encontró la resolución con ID: 813 para la empresa con ID: 1262.",
+  "success": false
+}
+```
+
+**GET /numbering-range — Sincronizar Resoluciones con DIAN**
+
+```http
+GET {{url}}/numbering-range?type_id=1&sync=1&client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Descripción:** Consulta en la DIAN los rangos de numeración autorizados para el software de la empresa y, si ese software está en **producción**, los sincroniza con las resoluciones de la empresa. Requiere un certificado digital válido.
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `type_id` | query | No | Software de la empresa con el que se consulta: `1` Facturación (default), `3` Documento Soporte, `4` POS / Documento equivalente. Omitirlo equivale a `1`. La nómina electrónica no maneja rangos de numeración. |
+| `sync` | query | No | `1` (default) sincroniza las resoluciones; `0` solo consulta. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**Cómo sincroniza:**
+
+- Solo si el software tiene `environment_id` `1` (producción) y `sync` está activo. En otro caso `sync` es `null`.
+- Con `type_id=1`, cada rango con `TechnicalKey` se guarda como factura electrónica (`type_document_id` `7`) y cada rango sin `TechnicalKey` como documento soporte (`11`). Con `type_id=3` se guarda como `11` y con `type_id=4` como `20`.
+- Cada rango se busca por tipo de documento, prefijo y número de resolución: si existe se actualiza (conserva su `initial_number`); si no, se crea con `initial_number` igual al `FromNumber` de la DIAN. En ambos casos queda activo.
+- Una numeración sin prefijo se sincroniza con prefijo vacío. Un rango sin `ResolutionNumber` no se guarda y se cuenta como fallido (`ResolutionNumber vacío en respuesta DIAN`).
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "message": "Consulta generada con éxito",
+  "ResponseDian": {
+    "Envelope": {
+      "Body": {
+        "GetNumberingRangeResponse": {
+          "GetNumberingRangeResult": {
+            "OperationCode": "100",
+            "OperationDescription": "Acción completada OK.",
+            "ResponseList": {
+              "NumberRangeResponse": [
+                {
+                  "ResolutionNumber": "18764112492320",
+                  "ResolutionDate": "2026-07-14",
+                  "Prefix": "LZT",
+                  "FromNumber": "5000",
+                  "ToNumber": "10000",
+                  "ValidDateFrom": "2026-07-14",
+                  "ValidDateTo": "2028-07-14",
+                  "TechnicalKey": "20e961ce6420ef81a1dd2190c33234d22254cf719dd726da7fff7047c0bdda91"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "sync": {
+    "created": 1,
+    "updated": 0,
+    "failed": 0,
+    "errors": [],
+    "total": 1
+  },
+  "success": true
+}
+```
+
+| Campo de `sync` | Descripción |
+|---|---|
+| `created` · `updated` · `failed` | Resoluciones creadas, actualizadas y fallidas. |
+| `errors` | Detalle de los fallos: `{ "resolution_number": "...", "error": "..." }` o `{ "error": "..." }`. |
+| `total` | Rangos recibidos de la DIAN. |
+| `skipped` · `reason` | Solo aparecen cuando no se sincronizó nada: la respuesta de la DIAN no se pudo leer, no trajo rangos o su `OperationCode` no es `100`. `reason` explica el motivo. |
+
+---
+
+## ⚙️ Configuración Manual
+
+**POST /resolutions — Crear Resolución Manual**
+
+```http
+POST {{url}}/resolutions?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Descripción:** Crea manualmente una resolución de facturación en la plataforma.
+
+:::info 💡 Guía para Desarrolladores — Formato del Payload `records`
+Este endpoint recibe los datos encapsulados dentro de la propiedad **`records`** como una cadena JSON serializada (`stringified JSON`).
+:::
+
+**JavaScript / Node.js**
+
+```javascript
+import axios from 'axios';
+
+const records = {
+  type_document_id: 7,               // 7: Factura, 11: Doc Soporte, 4: Nota Débito, 5: Nota Crédito, 20: POS
+  resolution_number: "18763005880468",// Número de resolución DIAN
+  prefix: "FV",                      // Prefijo (opcional)
+  invoice_name: "FACTURA ELECTRÓNICA DE VENTA",
+  range_from: 1,                     // Rango inicial
+  range_up: 10000,                   // Rango final
+  date_from: "2026-01-01",           // Vigencia desde (YYYY-MM-DD)
+  date_up: "2028-12-31",             // Vigencia hasta (YYYY-MM-DD)
+  initial_number: 1,                 // Consecutivo inicial
+  headerline1: "Encabezado",         // Opcional
+  headerline2: "Línea 2",            // Opcional
+  active: 1,                         // 1: Activa, 0: Inactiva
+  technical_key: "clave_tecnica_dian"// Clave técnica DIAN (opcional)
+};
+
+const response = await axios.post(`${url}/resolutions`, {
+  records: JSON.stringify(records)
+}, {
+  headers: {
+    'Authorization': 'Bearer ' + token,
+    'Content-Type': 'application/json'
+  }
+});
+```
+
+**PHP (cURL)**
+
+```php
+<?php
+$records = [
+    'type_document_id'  => 7,
+    'resolution_number' => '18763005880468',
+    'prefix'            => 'FV',
+    'invoice_name'      => 'FACTURA ELECTRÓNICA DE VENTA',
+    'range_from'        => 1,
+    'range_up'          => 10000,
+    'date_from'         => '2026-01-01',
+    'date_up'           => '2028-12-31',
+    'initial_number'    => 1,
+    'active'            => 1,
+    'technical_key'     => 'clave_tecnica_dian',
+];
+
+$payload = json_encode(['records' => json_encode($records)]);
+
+$ch = curl_init("{$url}/resolutions");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => $payload,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer ' . $token,
+        'Content-Type: application/json'
+    ],
+]);
+
+$response = curl_exec($ch);
+curl_close($ch);
+```
+
+**Python**
+
+```python
+import json
+import requests
+
+records = {
+    "type_document_id": 7,
+    "resolution_number": "18763005880468",
+    "prefix": "FV",
+    "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
+    "range_from": 1,
+    "range_up": 10000,
+    "date_from": "2026-01-01",
+    "date_up": "2028-12-31",
+    "initial_number": 1,
+    "active": 1,
+    "technical_key": "clave_tecnica_dian"
+}
+
+response = requests.post(
+    f"{url}/resolutions",
+    json={"records": json.dumps(records)},
+    headers={
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json"
+    }
+)
+```
+
+**C# / .NET**
+
+```csharp
+using System.Text.Json;
+using System.Net.Http.Headers;
+
+var records = new {
+    type_document_id = 7,
+    resolution_number = "18763005880468",
+    prefix = "FV",
+    invoice_name = "FACTURA ELECTRÓNICA DE VENTA",
+    range_from = 1,
+    range_up = 10000,
+    date_from = "2026-01-01",
+    date_up = "2028-12-31",
+    initial_number = 1,
+    active = 1,
+    technical_key = "clave_tecnica_dian"
+};
+
+var client = new HttpClient();
+client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+var response = await client.PostAsJsonAsync($"{url}/resolutions", new {
+    records = JsonSerializer.Serialize(records)
+});
+```
+
+**Postman**
+
+```javascript
+const records = {
+    type_document_id: 7,
+    resolution_number: "18763005880468",
+    prefix: "FV",
+    invoice_name: "FACTURA ELECTRÓNICA DE VENTA",
+    range_from: 1,
+    range_up: 10000,
+    date_from: "2026-01-01",
+    date_up: "2028-12-31",
+    initial_number: 1,
+    active: 1,
+    technical_key: "clave_tecnica_dian"
+};
+
+const payload = { records: JSON.stringify(records) };
+pm.request.body.mode = 'raw';
+pm.request.body.raw = JSON.stringify(payload);
+pm.request.headers.add({key: 'Content-Type', value: 'application/json'});
+```
+
+**Propiedades de `records`:**
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `type_document_id` | integer | ✅ Sí | Tipo de documento: `7` Factura electrónica, `11` Documento soporte, `4` Nota débito, `5` Nota crédito, `20` POS electrónico (ver la tabla de tipos al inicio de la página). |
+| `resolution_number` | string | ✅ Sí | Número de resolución otorgado por la DIAN. Máx. 20 caracteres. |
+| `prefix` | string | No | Prefijo autorizado (ej. `FV`, `NC`, `DS`). Máx. 20 caracteres. Si se omite, se guarda vacío. |
+| `invoice_name` | string | ✅ Sí | Título impreso del documento. Máx. 120 caracteres. |
+| `range_from` | integer | ✅ Sí | Número inicial del rango autorizado. |
+| `range_up` | integer | ✅ Sí | Número final del rango autorizado. |
+| `date_from` | string | ✅ Sí | Vigencia desde (`YYYY-MM-DD`). |
+| `date_up` | string | ✅ Sí | Vigencia hasta (`YYYY-MM-DD`). Cubre hasta el final del último día (`23:59:59`), permitiendo emitir en la fecha de vencimiento. |
+| `initial_number` | integer | ✅ Sí | Consecutivo inicial de emisión. |
+| `active` | integer | ✅ Sí | `1` Activa, `0` Inactiva. |
+| `headerline1` · `headerline2` | string | No | Encabezados en el PDF. |
+| `footline1` … `footline4` | string | No | Pies de página en el PDF. |
+| `technical_key` | string | No | Clave técnica DIAN. |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json title="Respuesta (extracto)"
+{
+  "message": "Registro creado correctamente.",
+  "record": {
+    "id": 814,
+    "company_id": 1262,
+    "type_document_id": 7,
+    "prefix": "FV",
+    "invoice_name": "FACTURA ELECTRÓNICA DE VENTA",
+    "range_from": 1,
+    "range_up": 10000,
+    "initial_number": 1,
+    "date_from": "2026-01-01",
+    "date_up": "2028-12-31",
+    "resolution_number": "18763005880468",
+    "technical_key": "clave_tecnica_dian",
+    "active": 1
+  },
+  "success": true
+}
+```
+
+La respuesta es `200`, no `201`. `record` es la resolución creada, con su `id`.
+
+**❌ Error de Validación (HTTP 422)**
+
+Si `records` falta o no es texto JSON, la respuesta es `422` con `El campo records es requerido` o `El campo records debe ser un JSON válido`. Si faltan campos requeridos o exceden su longitud:
+
+```json
+{
+  "message": "Validación fallida (and 1 more errors)",
+  "errors": {
+    "invoice_name": ["El campo invoice_name es requerido"],
+    "range_up": ["El campo range_up es requerido"]
+  },
+  "success": false
+}
+```
+
+Con un solo error, `message` es `Validación fallida`.
+
+**❌ Resolución Duplicada (HTTP 400)**
+
+Ya existe en la empresa una resolución con el mismo tipo de documento, número y prefijo. La comprobación incluye las resoluciones inactivas, también las eliminadas con `DELETE` (el borrado es lógico). Para volver a usar una de ellas, búscala con `GET /resolutions?active=0` y reactívala con `PUT /resolutions/{id}` enviando `active` `1`. El mensaje incluye un salto de línea y espacios entre `y` y `prefijo`:
+
+```json
+{
+  "message": "Ya existe una resolución con el mismo número(18763005880468) y\n                prefijo(FV). Por favor verifique",
+  "success": false
+}
+```
+
+**PUT /resolutions/{id} — Actualizar Resolución**
+
+```http
+PUT {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `id` | path | ✅ Sí | ID numérico de la resolución a actualizar. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**Body (JSON):** `records` serializado como texto JSON, con el mismo esquema que `POST /resolutions`.
+
+:::warning Envía la resolución completa
+- `type_document_id`, `invoice_name`, `range_from`, `range_up`, `date_from` y `date_up` deben venir siempre; si falta alguno, la respuesta es `500` (`Server Error`).
+- Los demás campos que no envíes **se sobrescriben** con su valor por defecto: `prefix`, `resolution_number`, `technical_key`, encabezados y pies quedan vacíos, `initial_number` en `1` y `active` en `1`.
+- `type_document_id` **no se puede cambiar**: se ignora. `resolution_number` y `prefix` sí se actualizan.
+:::
+
+```json
+{
+  "records": "{\"type_document_id\":7,\"resolution_number\":\"18763005880468\",\"prefix\":\"FV\",\"invoice_name\":\"FACTURA ELECTRÓNICA DE VENTA\",\"range_from\":1,\"range_up\":20000,\"date_from\":\"2026-01-01\",\"date_up\":\"2028-12-31\",\"initial_number\":1,\"active\":1,\"technical_key\":\"clave_tecnica_dian\"}"
+}
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "success": true
+}
+```
+
+**❌ Errores**
+
+| Status | Mensaje | Causa |
+|:---:|---|---|
+| `422` | `El campo records es requerido` · `El campo records debe ser un JSON válido` | Falta `records` o no es texto JSON. |
+| `422` | `Validación fallida` | `invoice_name` o `resolution_number` vienen vacíos o exceden su longitud (120 y 20), o `prefix` excede 20 caracteres. Trae `errors` por campo y `success: false`. |
+| `500` | `Server Error` | Falta alguno de los campos que deben venir siempre, o el `{id}` no existe. |
+
+**DELETE /resolutions/{id} — Eliminar Resolución**
+
+```http
+DELETE {{url}}/resolutions/{id}?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Descripción:** Borrado lógico: la resolución queda inactiva (`active` `0`) y pasa a listarse con `GET /resolutions?active=0`.
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `id` | path | ✅ Sí | ID numérico de la resolución a eliminar. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "success": true
+}
+```
+
+**❌ Resolución no encontrada (HTTP 404)**
+
+```json
+{
+  "message": "No se encontró la resolución con ID: 813 para la empresa: EMPRESA EJEMPLO S.A.S.",
+  "success": false
 }
 ```
 
@@ -3298,7 +3304,7 @@ El documento reconstruido no conserva la fecha y la hora originales. Si el reenv
 :::
 
 :::caution Datos que el reenvío reconstruye y excluye
-El documento reconstruido **sí conserva** los consorciados (`shareholders`). En cambio, no incluye el bloque `health` del sector salud ni los datos adicionales (`additional_data`, `customer.extra_data` y `lines[].extra_data`). Si el documento lleva estos últimos, no uses este endpoint: envía de nuevo el JSON completo con el mismo número o, en numeración automática, corrígelo con `PATCH /auto-increment/*/{uuid}`.
+El documento reconstruido **sí conserva** los consorciados (`shareholders`) y el ajuste por redondeo (`payable_rounding_amount`). En cambio, no incluye el bloque `health` del sector salud ni los datos adicionales (`additional_data`, `customer.extra_data` y `lines[].extra_data`). Si el documento lleva estos últimos, no uses este endpoint: envía de nuevo el JSON completo con el mismo número o, en numeración automática, corrígelo con `PATCH /auto-increment/*/{uuid}`.
 :::
 
 **❌ Errores del reenvío**
@@ -3567,7 +3573,7 @@ Si el software está en el ambiente de **pruebas (habilitación)** de la DIAN, l
 | `code` | Cuándo aparece | ¿Reenviar? |
 |---|---|---|
 | `PDF_NOT_GENERATED` | El documento fue validado, pero no se pudo generar la representación gráfica. | ❌ No. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1`. |
-| `EMAIL_NOT_SENT` | El documento fue validado, pero no se pudo enviar el correo (`send_email: 1`). | ❌ No. Reenvía el correo con `POST /documents/sendmail/{trackId}`. |
+| `EMAIL_NOT_SENT` | El documento fue validado, pero no se pudo enviar el correo (`send_email: 1`). | ❌ No. Reenvía el correo con [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid). |
 | `ATTACHED_DOCUMENT_NOT_GENERATED` | El documento fue validado, pero no se pudo generar el AttachedDocument (ni enviar el correo, si se pidió). | ❌ No. |
 | `ATTACHMENTS_NOT_LINKED` | El documento fue procesado, pero no se pudieron vincular sus adjuntos. | ❌ No, si el documento es válido. |
 | `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado y no se generó uno nuevo. | ❌ No: el documento es válido. |
@@ -4077,7 +4083,9 @@ Uno de los errores más comunes al crear facturas. Revisa las sumatorias de `leg
 
 **tax_inclusive_amount** = tax_exclusive_amount + SUMA(tax_totals[*].tax_amount)  
 
-**payable_amount** = tax_inclusive_amount
+**payable_amount** = tax_inclusive_amount − total_allowance + total_charges + payable_rounding_amount  
+
+_Nota:_ `payable_rounding_amount` (alias `rounding`) es opcional, acepta valores positivos o negativos (excepción DIAN `VLR01`) y emite `cbc:PayableRoundingAmount` cuando es distinto de `0`.
 
 ### ❌ "Impuesto calculado incorrectamente"
 
@@ -4377,16 +4385,19 @@ Ninguno de estos casos se resuelve emitiendo el documento con **otro número**. 
   "message": "No se obtuvo una respuesta definitiva para el documento LZT2002 y es posible que la DIAN lo haya recibido. No lo emita de nuevo: consulte su estado con el uuid del envío antes de cualquier reintento. Detalle: Error interno del servidor. ...",
   "reference": "3b0c6f5e-8d2a-4c7e-9f1b-2a6d5e4c3b21",
   "code": "DOCUMENT_POSSIBLY_SENT",
+  "XmlDocumentKey": "b7a1f3e09c2d...",
   "data": {
     "uuid": "dde72910-eb42-11ef-9b27-f02f74cac485",
-    "document_number": "LZT2002"
+    "document_number": "LZT2002",
+    "document_key": "b7a1f3e09c2d...",
+    "XmlDocumentKey": "b7a1f3e09c2d..."
   }
 }
 ```
 
-**Causa:** el error (timeout, respuesta inesperada o fallo al guardar) ocurrió **después** de transmitir el documento a la DIAN. El consecutivo se conserva.
+**Causa:** el error (timeout, respuesta inesperada o fallo al guardar) ocurrió **después** de transmitir el documento a la DIAN. La API persiste preventivamente los datos y el `XmlDocumentKey` para permitir verificación posterior sin perder el consecutivo.
 
-**Solución:** no reemitas. Consulta `GET /documents/{uuid}` con `data.uuid` (o `GET /status`) y actúa según su estado. Si reportas el caso a soporte, incluye `reference`.
+**Solución:** no reemitas. Consulta `GET /documents/{uuid}` con `data.uuid` (o `GET /status` / `data.document_key`) y actúa según su estado. Si reportas el caso a soporte, incluye `reference`.
 
 ### ❌ "El uuid proporcionado ya se usó en otro documento de la empresa"
 
@@ -4405,12 +4416,12 @@ Ninguno de estos casos se resuelve emitiendo el documento con **otro número**. 
 
 ### ⚠️ Avisos de regla 90: `ALREADY_AUTHORIZED_*` / `ALREADY_PROCESSED_NOT_CONFIRMED`
 
-En producción, cuando la DIAN responde "documento procesado anteriormente" (regla 90), la API concilia el número con la DIAN y lo informa en `warnings`:
+En producción, cuando la DIAN responde "documento procesado anteriormente" (regla 90) o al reenviar un número ya transmitido, la API concilia el número comparando total, contraparte, cantidad de ítems y detalle de cada línea UBL:
 
 | `code` | Significado | Acción |
 |---|---|---|
-| `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado. | Ninguna: el documento es válido. |
-| `ALREADY_AUTHORIZED_OTHER_CONTENT` | La DIAN autorizó ese número con **otro contenido**. El documento enviado no se marcó como válido. | No lo reenvíes con ese número; consulta el documento autorizado. |
+| `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado (HTTP `200`). | Ninguna: el documento es válido. |
+| `ALREADY_AUTHORIZED_OTHER_CONTENT` | La DIAN autorizó ese número con **otros ítems o montos**. La API protege el registro autorizado en BD (no sobrescribe ni retransmite; devuelve **HTTP `409 Conflict`** si la autorización ya existía o rechazo DIAN en el intento inicial). | No lo reenvíes con ese número; consulta el documento autorizado o emite el nuevo pedido con el siguiente consecutivo. |
 | `ALREADY_PROCESSED_NOT_CONFIRMED` | La DIAN indicó que lo procesó, pero no confirmó la autorización. | Consulta su estado antes de reenviarlo. |
 
 ### ⚠️ Avisos posteriores a la aceptación: `PDF_NOT_GENERATED` / `EMAIL_NOT_SENT` / `ATTACHED_DOCUMENT_NOT_GENERATED`
@@ -4428,7 +4439,7 @@ En producción, cuando la DIAN responde "documento procesado anteriormente" (reg
 
 **Causa:** la DIAN validó el documento, pero falló un paso posterior (PDF, correo o AttachedDocument).
 
-**Solución:** **no reenvíes el documento**: ya es válido. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1` o reenvía el correo con `POST /documents/sendmail/{trackId}`. Ver [Avisos de la respuesta](https://docs.matias-api.com/docs/response-json#warnings).
+**Solución:** **no reenvíes el documento**: ya es válido. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1` o reenvía el correo con [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid). Ver [Avisos de la respuesta](https://docs.matias-api.com/docs/response-json#warnings).
 
 ### 📦 Envío masivo: `DUPLICATE_DOCUMENT_UUID` y `POSSIBLY_SENT`
 
@@ -4540,6 +4551,14 @@ Encuentra rápidamente la causa probable y la solución recomendada para el cód
 | `503 DIAN_STATUS_UNAVAILABLE` | 🔌 No se confirmó el envío anterior (no se transmitió) | 🔄 Reintenta más tarde con el mismo número |
 | `DOCUMENT_POSSIBLY_SENT` | 📡 Fallo después de transmitir | 🚫 No reemitas; consulta `GET /documents/{uuid}` |
 | `409 uuid ya se usó` | 🆔 `uuid` anti-duplicados repetido | 🔍 Consulta ese documento o usa un `uuid` nuevo |
+| `409 ALREADY_AUTHORIZED_OTHER_CONTENT` | 🔄 Número autorizado con otros ítems/montos | ➕ No sobrescribe BD; emite el nuevo pedido con otro consecutivo |
+| `403 NOT_AVAILABLE_IN_SANDBOX` | 🧪 Consulta SOAP DIAN directa en Sandbox | 📖 Revisa `how_to_proceed` o ejecuta la operación en Producción |
+| `403 TOKEN_SCOPE_FORBIDDEN` | 🔐 Token limitado a `reception-connector` | 🔑 Usa un PAT sin scope restrictivo para otros módulos |
+| `404 ACQUIRER_NOT_FOUND` | 👤 Adquiriente o certificado no hallado en DIAN | 🔎 Verifica NIT/cédula sin guiones ni DV (`502`/`503`/`504` indican fallo temporal DIAN) |
+| `422 RECEIVER_NIT_MISMATCH` | 🏢 NIT receptor del lote no coincide con empresa | ✔️ Verifica `expected_receiver_nit` / filas del archivo DIAN |
+| `429 RATE_LIMITED` | 🚦 Límite de tasa excedido (`reception-heavy`) | ⏱️ Respeta el header `Retry-After` (máx. 20 req/min por empresa) |
+| `DSAY13` | 🧾 ReteICA (`tax_id: 7`) en Documento Soporte | ❌ Solo se permiten ReteIVA (`5`) y ReteRenta (`6`) en DS |
+| `DSAJ17b` | 🌍 País inválido en DS a no residentes | 🗺️ Usa un `country_id` oficial de `GET /countries` (249 países DIAN) |
 | `warnings` `ALREADY_*` | 🔁 Regla 90 conciliada | 📖 Revisa el `code` del aviso |
 | `warnings` `PDF_NOT_GENERATED` / `EMAIL_NOT_SENT` | 📄 Falló un paso posterior | ✅ Documento válido: no lo reenvíes |
 | `Currency invalid for export` | 💱 Moneda incorrecta | 💵 Usa currency_id: 272 (USD) |

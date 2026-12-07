@@ -39,13 +39,13 @@
           "Consultas"
         ],
         "summary": "Consultar adquiriente en la DIAN y buscar el cliente asociado",
-        "description": "Consulta el servicio SOAP GetAcquirer de la DIAN por tipo y número de identificación, y adicionalmente busca en la base de datos local un cliente (`customers`) que coincida con ese número de identificación (`dni`).",
+        "description": "Consulta el servicio SOAP GetAcquirer de la DIAN por tipo y número de identificación, y adicionalmente busca en la base de datos local un cliente (`customers`) que coincida con ese número de identificación (`dni`). El parámetro `identificationNumber` debe enviarse siempre sin guiones, espacios ni dígito de verificación (solo caracteres alfanuméricos). Si la DIAN responde un sobre SOAP válido indicando que el adquiriente no existe (por ejemplo `StatusCode` distinto de `200`), la API responde HTTP 200 preservando el objeto `GetAcquirerResult` en `content`; si la DIAN devuelve HTTP 404 a nivel de transporte, la API responde HTTP 404 con `error_code: ACQUIRER_NOT_FOUND`.",
         "operationId": "b01597f09a446aed79b22387cab7231a",
         "parameters": [
           {
             "name": "identificationType",
             "in": "query",
-            "description": "Tipo de identificación DIAN (numérico)",
+            "description": "Tipo de identificación DIAN (numérico, ej. 31=NIT, 13=CC)",
             "required": true,
             "schema": {
               "type": "integer"
@@ -54,10 +54,12 @@
           {
             "name": "identificationNumber",
             "in": "query",
-            "description": "Número de identificación del adquiriente a consultar",
+            "description": "Número de identificación del adquiriente sin guiones, espacios ni dígito de verificación (solo alfanumérico, máximo 20 caracteres)",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^[A-Za-z0-9]+$"
             }
           },
           {
@@ -74,11 +76,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Información del adquiriente obtenida exitosamente",
+            "description": "Respuesta SOAP obtenida de la DIAN (incluye `content` con `GetAcquirerResult` tanto si el adquiriente existe como si la DIAN reporta internamente `StatusCode` no encontrado)",
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
                     "message": {
                       "type": "string",
                       "example": "Consulta generada con éxito"
@@ -104,8 +110,44 @@
           "403": {
             "description": "error_code NOT_AVAILABLE_IN_SANDBOX: no disponible en sandbox (requiere el certificado real). how_to_proceed indica cómo enviar los datos del cliente en el documento"
           },
+          "404": {
+            "description": "Adquiriente o certificado no encontrado (`error_code: ACQUIRER_NOT_FOUND` cuando el servicio de la DIAN responde HTTP 404)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error_code": {
+                      "type": "string",
+                      "example": "ACQUIRER_NOT_FOUND"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "customer": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Parámetros de identificación inválidos o faltantes"
+            "description": "Parámetros de identificación inválidos, faltantes o con guiones/dígitos de verificación"
+          },
+          "502": {
+            "description": "Error o respuesta inesperada del servicio SOAP GetAcquirer de la DIAN (`error_code: DIAN_UPSTREAM_ERROR`)"
+          },
+          "503": {
+            "description": "Servicio GetAcquirer de la DIAN temporalmente no disponible (`error_code: DIAN_UNAVAILABLE`)"
+          },
+          "504": {
+            "description": "Tiempo de espera agotado al consultar a la DIAN (`error_code: DIAN_TIMEOUT`)"
           }
         },
         "security": [
@@ -681,7 +723,8 @@
         "tags": [
           "Documentos Electrónicos"
         ],
-        "summary": "Ejecutar prueba de documento electrónico",
+        "summary": "Ejecutar set de pruebas de habilitación DIAN",
+        "description": "Inicia en segundo plano el envío del set de pruebas de habilitación ante la DIAN para el software indicado (requiere `testsetid` configurado y certificado digital vigente).",
         "operationId": "3bebb021d1ed5b2145cf6daca49733d0",
         "parameters": [
           {
@@ -701,10 +744,28 @@
           "content": {
             "application/json": {
               "schema": {
+                "required": [
+                  "software_id"
+                ],
                 "properties": {
-                  "test_data": {
-                    "description": "Datos de prueba del documento",
-                    "type": "object"
+                  "software_id": {
+                    "description": "ID del software DIAN en habilitación con `testsetid` configurado",
+                    "type": "integer",
+                    "example": 2369
+                  },
+                  "companyId": {
+                    "description": "Opcional. UUID de una subcuenta cliente propia (Casa de Software).",
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "9d115e84-1cfa-42f8-a1dd-93339393e114",
+                    "nullable": true
+                  },
+                  "client_uuid": {
+                    "description": "Opcional. Alias de `companyId` para operar sobre una subcuenta cliente propia.",
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "9d115e84-1cfa-42f8-a1dd-93339393e114",
+                    "nullable": true
                   }
                 },
                 "type": "object"
@@ -714,10 +775,30 @@
         },
         "responses": {
           "200": {
-            "description": "Prueba ejecutada correctamente"
+            "description": "Proceso de habilitación iniciado correctamente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Se ha iniciado el proceso de habilitación de documentos electrónicos."
+                    },
+                    "process_id": {
+                      "type": "integer",
+                      "example": 42
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
           },
-          "422": {
-            "description": "Error de validación"
+          "400": {
+            "description": "El software no tiene testsetid configurado o ya existe un proceso en ejecución"
+          },
+          "404": {
+            "description": "No se encontró el software especificado"
           }
         },
         "security": [
@@ -1527,6 +1608,7 @@
           "Documentos Electrónicos"
         ],
         "summary": "Crear un Documento Soporte",
+        "description": "Crea y transmite un Documento Soporte en adquisiciones efectuadas a no obligados a facturar (`type_document_id: 11`). Para **retenciones** a nivel de documento o línea use `tax_retentions` (o `tax_totals`) con `tax_id: 5` (ReteIVA) o `tax_id: 6` (ReteRenta/Retefuente); son informativas y no se descuentan de `payable_amount`. Por normativa DIAN (`DSAY13`), el XML del Documento Soporte no admite ReteICA (`tax_id: 7`). Para proveedores **no residentes**, use `operation_type_id: 10` (`11` No Residente), consulte el país en `GET /api/ubl2.1/countries` (`country_id`), omita `city_id` y envíe `customer.address` y `customer.city_name`.",
         "operationId": "1fc67adf23d764e08715ca95621f7794",
         "parameters": [
           {
@@ -2095,14 +2177,25 @@
                     "example": "Production API Token"
                   },
                   "description": {
-                    "description": "Descripción opcional del uso del token",
+                    "description": "Descripción opcional del uso del token (máximo 100 caracteres)",
                     "type": "string",
+                    "maxLength": 100,
                     "example": "Token para integraciones de producción"
                   },
                   "expires_in_days": {
                     "description": "Días hasta expiración (1-365, default: 90)",
                     "type": "integer",
                     "example": 90
+                  },
+                  "scopes": {
+                    "description": "Opcional. Sin scopes el token tiene acceso completo. 'reception-connector' limita el token a las rutas del conector DIAN y revoca los tokens previos del usuario con ese scope.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "reception-connector"
+                      ]
+                    }
                   }
                 },
                 "type": "object"
@@ -2129,7 +2222,8 @@
                       "properties": {
                         "data": {
                           "properties": {
-                            "accessToken": {
+                            "token": {
+                              "description": "Clave de acceso (Bearer). Solo se entrega en esta respuesta: no se puede consultar después.",
                               "type": "string",
                               "example": "eyJ0eXAiOiJKV1QiLCJhbGciOi..."
                             },
@@ -2145,6 +2239,17 @@
                               "type": "string",
                               "format": "date-time",
                               "example": "2026-04-15T10:30:00.000000Z"
+                            },
+                            "scopes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "revoked_previous_count": {
+                              "description": "Tokens previos con el mismo scope restringido que se revocaron (rotación)",
+                              "type": "integer",
+                              "example": 1
                             }
                           },
                           "type": "object"
@@ -7794,14 +7899,14 @@
         "tags": [
           "Eventos de Documentos"
         ],
-        "summary": "Enviar evento RADIAN sobre un documento recibido",
+        "summary": "Enviar evento RADIAN (030–033) sobre un documento recibido",
         "description": "Registra y transmite a la DIAN, en el momento, un evento RADIAN (acuse de recibo, reclamo, recibo del bien, aceptación) sobre un documento previamente recibido. Sale siempre, también si la empresa está en modo manual. Si el documento ya tiene ese evento (en cualquier numeración) se reutiliza en lugar de crear otro. Cuando `code=031` (Reclamo de la Factura Electrónica de Venta), el campo `claim_code` es obligatorio y debe ser un código válido del catálogo de motivos de reclamo de la DIAN. Firma la persona indicada en `reception_person_uuid` o, sin ella, la persona de recepción por defecto de la empresa.",
         "operationId": "5219715d285287cb9f87eecfe55a5475",
         "parameters": [
           {
             "name": "trackId",
             "in": "path",
-            "description": "Track ID del documento",
+            "description": "CUFE de la factura electrónica recibida a crédito",
             "required": true,
             "schema": {
               "type": "string"
@@ -7831,7 +7936,28 @@
         },
         "responses": {
           "200": {
-            "description": "Evento enviado exitosamente"
+            "description": "Evento procesado por la DIAN (revisar `data.IsValid`; preserva `XmlDocumentKey`, `StatusCode`, `StatusMessage`, `ErrorMessage` y, en duplicado idempotente `LGC01`/`LGC20`, `ToleratedDuplicate=true`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Evento creado con éxito"
+                    },
+                    "data": {
+                      "description": "Respuesta completa devuelta por la DIAN (`SendEventUpdateStatusResult`)",
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
           },
           "400": {
             "description": "El tipo de evento no existe, el código de reclamación es obligatorio (code=031), el código de reclamación no existe, la empresa no tiene persona de recepción, el evento ya fue aceptado o el documento no admite eventos (contado o sin medio de pago, nota crédito/débito u omitido; el mensaje dice el motivo)"
@@ -7847,6 +7973,144 @@
           },
           "422": {
             "description": "reception_person_uuid no es un UUID válido"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ubl2.1/events/tacit-acceptance/{trackId}": {
+      "post": {
+        "tags": [
+          "Eventos de Documentos"
+        ],
+        "summary": "Enviar evento 034 (Aceptación Tácita) sobre una factura emitida a crédito",
+        "description": "Permite al emisor/facturador emitir el evento `034` (Aceptación Tácita) conforme a FEV v1.9 §6.5.5.7 sobre una factura electrónica de venta a crédito emitida y validada ante la DIAN. Consulta los eventos en la DIAN (`GetStatusEvent`), valida la existencia de `030` y `032`, la ausencia de reclamo (`031`) o aceptación previa (`033`/`034`) y que hayan transcurrido estrictamente más de 3 días hábiles colombianos desde el evento `032` (`LGC04`, `LGC05`, `LGC14`, `DC24e`). Genera y firma el `ApplicationResponse` con `SenderParty` = Emisor, `ReceiverParty` = DIAN (`800197268-4`, `TaxScheme 01/IVA`), nota juramentada obligatoria (`AAD11a`) y sin `IssuerParty/Person`.",
+        "operationId": "82f003f2bb7dc11ab03d6e8b96e1498d",
+        "parameters": [
+          {
+            "name": "trackId",
+            "in": "path",
+            "description": "CUFE de la factura electrónica emitida a crédito",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_uuid",
+            "in": "query",
+            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "goods_receipt_id": {
+                    "description": "Respaldo opcional del ID del evento 032 (se autodetecta desde GetStatusEvent de la DIAN)",
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "goods_receipt_cude": {
+                    "description": "Respaldo opcional del CUDE del evento 032 (se autodetecta desde GetStatusEvent de la DIAN)",
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "goods_receipt_date": {
+                    "description": "Respaldo opcional de la fecha del evento 032 (solo en entorno sandbox)",
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "mandate_name": {
+                    "description": "Nombre o razón social del mandatario (obligatorio si se envía `mandate_dni`)",
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "mandate_dni": {
+                    "description": "NIT o cédula del mandatario (obligatorio si se envía `mandate_name`)",
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "notes": {
+                    "description": "Nota juramentada personalizada; si se omite se genera el literal oficial FEV v1.9 §6.5.5.7",
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evento 034 aceptado por la DIAN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Evento 034 (Aceptación Tácita) enviado con éxito"
+                    },
+                    "event_number": {
+                      "type": "string",
+                      "example": "EV15"
+                    },
+                    "cude": {
+                      "type": "string",
+                      "example": "a1b2c3..."
+                    },
+                    "zip_path": {
+                      "type": "string",
+                      "example": "zip/10/ev/zev....zip",
+                      "nullable": true
+                    },
+                    "note": {
+                      "description": "Literal juramentado incluido en `<cbc:Note>` (`AAD11a`)",
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Respuesta completa devuelta por la DIAN (`SendEventUpdateStatusResult`)",
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Factura no validada, no es factura de venta o es de contado; faltan 030/032; existe 031/033/034; no han transcurrido > 3 días hábiles colombianos desde 032 (`LGC14`/`DC24e`); o falta software de facturación (`type_id=1`) o numeración activa de eventos (`type_document_id=12`)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ReceptionNotInPlan"
+          },
+          "404": {
+            "description": "La factura emitida no existe para esta empresa"
+          },
+          "409": {
+            "description": "El evento 034 ya se está enviando en paralelo para esta factura"
+          },
+          "422": {
+            "description": "Payload inválido (`mandate_name`/`mandate_dni`, fecha) o el evento 034 fue rechazado por la DIAN (ver `data.ErrorMessage`; no descuenta consumo)"
           }
         },
         "security": [
@@ -8172,12 +8436,14 @@
         "tags": [
           "Eventos de Documentos"
         ],
-        "summary": "Obtener estado del evento",
+        "summary": "Consultar eventos registrados en la DIAN para un documento (GetStatusEvent)",
+        "description": "Consulta directamente ante la DIAN el estado y el ApplicationResponse (`XmlBase64Bytes`) con los eventos RADIAN registrados sobre el CUFE/CUDE indicado, usando el software de facturación electrónica (`type_id=1`) de la empresa.",
         "operationId": "43f72e2fd1a403ea582bb67dbe46b8da",
         "parameters": [
           {
             "name": "trackId",
             "in": "path",
+            "description": "CUFE de la factura o CUDE del evento a consultar en la DIAN",
             "required": true,
             "schema": {
               "type": "string"
@@ -8197,7 +8463,31 @@
         ],
         "responses": {
           "200": {
-            "description": "Estado del evento obtenido"
+            "description": "Estado del evento obtenido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Consulta generada con éxito"
+                    },
+                    "ResponseDian": {
+                      "description": "Resultado `GetStatusEventResult` devuelto por la DIAN",
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La empresa no tiene software de facturación electrónica configurado (`type_id=1`) o el certificado digital no es válido"
           },
           "403": {
             "$ref": "#/components/responses/ReceptionNotInPlan"
@@ -8407,7 +8697,7 @@
           "Eventos de Documentos"
         ],
         "summary": "Cancelar un evento pendiente de envío a la DIAN",
-        "description": "Cancela un evento (030/031/032/033) que aún se encuentra en estado PENDING. Una vez el evento pasa a PROCESSING (recogido por el job programado que lo transmite a la DIAN) ya no puede cancelarse.",
+        "description": "Cancela un evento (`030`/`031`/`032`/`033`) que aún se encuentra en estado `PENDING` (en automático el sistema solo crea `030`, `032` y `033`). Una vez el evento pasa a `PROCESSING` (reclamado por `ProcessEventsMasterJob`, `send-bulk` o envío síncrono `send/{trackId}`) ya no puede cancelarse.",
         "operationId": "71766f84270a08d97b40265c56bcfc60",
         "parameters": [
           {
@@ -9158,6 +9448,42 @@
                         "inherited_by": {
                           "description": "true si esta empresa tiene clientes que heredan su personalización",
                           "type": "boolean"
+                        },
+                        "pdf_branding": {
+                          "description": "Configuración de la firma del software emisor en el PDF (heredada por las sub-cuentas)",
+                          "properties": {
+                            "configured": {
+                              "type": "boolean"
+                            },
+                            "inherited": {
+                              "type": "boolean"
+                            },
+                            "editable": {
+                              "type": "boolean"
+                            },
+                            "hide_pdf_signature": {
+                              "description": "true si la Casa de Software ocultó la firma en todos los PDF",
+                              "type": "boolean"
+                            },
+                            "pdf_signature_text": {
+                              "description": "Leyenda personalizada en Marca blanca",
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "default_pdf_signature_text": {
+                              "description": "Leyenda por defecto aplicable (datos de la Casa de Software o de la plataforma)",
+                              "type": "string"
+                            },
+                            "company_pdf_signature_text": {
+                              "description": "Leyenda construida con los datos de la empresa propietaria",
+                              "type": "string"
+                            },
+                            "effective_pdf_signature_text": {
+                              "description": "Leyenda efectiva que se imprime en el PDF",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
                         }
                       },
                       "type": "object"
@@ -9194,7 +9520,8 @@
               "enum": [
                 "INVOICE",
                 "EVENT",
-                "CUSTOM"
+                "CUSTOM",
+                "PDF"
               ]
             }
           },
@@ -9216,7 +9543,7 @@
               "schema": {
                 "properties": {
                   "properties": {
-                    "description": "Ajustes visuales agrupados. Claves admitidas: primary_color, secondary_color, border_color; cualquier otra devuelve 422. Los colores sueltos en la raíz se siguen aceptando por compatibilidad, pero properties es el formato vigente.",
+                    "description": "Ajustes visuales y de firma PDF agrupados. Claves admitidas: primary_color, secondary_color, border_color, pdf_signature_text, hide_pdf_signature; cualquier otra devuelve 422.",
                     "properties": {
                       "primary_color": {
                         "description": "Encabezado, título, botón y saludo",
@@ -9234,6 +9561,19 @@
                         "description": "Borde del contenedor. Sin definir, se mantiene el del tema",
                         "type": "string",
                         "example": "#1A73E8",
+                        "nullable": true
+                      },
+                      "pdf_signature_text": {
+                        "description": "Leyenda del software emisor en el PDF",
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "PDF generado por MI SOFTWARE - MI EMPRESA S.A.S. - NIT: 900.123.456-8.",
+                        "nullable": true
+                      },
+                      "hide_pdf_signature": {
+                        "description": "Oculta la firma del software emisor en los PDF de la cuenta y sus sub-cuentas",
+                        "type": "boolean",
+                        "example": false,
                         "nullable": true
                       }
                     },
@@ -10736,7 +11076,7 @@
           "Personas de Recepción"
         ],
         "summary": "Cambiar el modo de eventos de la empresa (automático o manual)",
-        "description": "Configuración de la EMPRESA, no de una persona. true: 030, 032 y 033 automáticos (el 033 automático quita la posibilidad de reclamar con el 031). false: buzón sin eventos automáticos; Excel/CUFE solo el 030.",
+        "description": "Configuración de la EMPRESA, no de una persona. true (automático): crea y transmite 030, 032 y 033 en orden DIAN por documento (el 033 automático impide reclamar luego con 031). false (manual uniforme): ni el buzón ni la importación Excel/CUFE crean eventos automáticos (tampoco el 030); el usuario los envía a mano (individual o en bloque).",
         "operationId": "2fa1f2a1213ade1b5e4d07198478f251",
         "parameters": [
           {
@@ -14124,6 +14464,33 @@
           }
         }
       }
+    },
+    "/api/ubl2.1/health/collection-concepts": {
+      "get": {
+        "tags": [
+          "Tablas Maestras"
+        ],
+        "summary": "Obtener conceptos de recaudo del sector salud (SISPRO conceptoRecaudo)",
+        "operationId": "3808b519c5638908fb1012dff56df30f",
+        "parameters": [
+          {
+            "name": "client_uuid",
+            "in": "query",
+            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conceptos de recaudo salud (01 a 05)"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14668,10 +15035,11 @@
           "shareholders": {
             "description": "Consorciados o partícipes del emisor (Consorcio o Unión Temporal). Genera el grupo ShareholderParty en el bloque del emisor sin modificar el adquiriente. La suma de participation_percent debe ser 100 y no se permiten NITs (dni) repetidos.",
             "type": "array",
-            "nullable": true,
             "items": {
               "$ref": "#/components/schemas/Shareholder"
-            }
+            },
+            "minItems": 1,
+            "nullable": true
           },
           "lines": {
             "type": "array",
@@ -14686,8 +15054,8 @@
             "description": "Alias opcional a nivel raíz del campo payable_rounding_amount dentro de legal_monetary_totals (cbc:PayableRoundingAmount). Acepta valores numéricos positivos o negativos (excepción DIAN VLR01); si es 0 se omite del XML.",
             "type": "number",
             "format": "float",
-            "nullable": true,
-            "example": 0.76
+            "example": 0.76,
+            "nullable": true
           },
           "tax_totals": {
             "type": "array",
@@ -14696,6 +15064,23 @@
             },
             "nullable": true
           },
+          "tax_retentions": {
+            "description": "Retenciones a nivel de documento (`cac:WithholdingTaxTotal`): `tax_id: 5` (ReteIVA `05`), `tax_id: 6` (ReteRenta/Retefuente `06`), `tax_id: 7` (ReteICA `07`). También se aceptan enviadas dentro de `tax_totals` con esos mismos `tax_id`. Son informativas y no se restan de `payable_amount` dentro de `legal_monetary_totals`. Advertencia DIAN: el Anexo Técnico del Documento Soporte (`POST /ds/document`) no admite ReteICA (`tax_id: 7`) en el XML (regla `DSAY13`); envíe únicamente ReteFuente (`6`) y ReteIVA (`5`).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxTotal"
+            },
+            "nullable": true
+          },
+          "prepaid_payments": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PrepaidPaymentItem"
+              }
+            ],
+            "nullable": true,
+            "description": "Pagos anticipados o recaudos del sector salud (`cac:PrepaidPayment`). Admite un objeto único o un arreglo de hasta 4 conceptos en salud (`scheme_id`: `01`..`04`)."
+          },
           "health": {
             "oneOf": [
               {
@@ -14703,7 +15088,7 @@
               }
             ],
             "nullable": true,
-            "description": "Información del Sector Salud. Opcional; requerido únicamente para Documento Soporte del sector salud.",
+            "description": "Información del Sector Salud (Resolución 0948 de 2026 y Anexo Técnico DIAN 1.9).",
             "type": "object"
           }
         },
@@ -14711,24 +15096,29 @@
       },
       "HealthRequest": {
         "title": "Información del Sector Salud",
-        "description": "Bloque opcional. Si se envía, `operation_type`, `provider_code`, `payment_modality`, `coverage` e `invoice_period` son obligatorios.",
+        "description": "Bloque opcional. Para `SS-Recaudo` omite la extensión del sector salud; para los demás tipos de operación (`SS-CUFE`, `SS-CUDE`, `SS-POS`, `SS-SNum`, `SS-Reporte`, `SS-SinAporte`) o notas `91`/`92` exige los campos de extensión.",
         "properties": {
           "operation_type": {
+            "description": "Código del tipo de operación de salud para facturas (`SS-CUFE`, `SS-CUDE`, `SS-POS`, `SS-SNum`, `SS-Recaudo`, `SS-Reporte`, `SS-SinAporte`). En Notas Crédito/Débito rige `operation_type_id` (`20`/`30`).",
             "type": "string",
-            "example": "10"
+            "example": "SS-CUFE",
+            "nullable": true
           },
           "provider_code": {
-            "description": "Código del prestador de servicios de salud.",
+            "description": "Código del prestador de servicios de salud en XML: exactamente 10 dígitos sin la sede (Res. 0948/2026 Art. 11 num. 1; los 12 dígitos con sede van en el JSON RIPS).",
             "type": "string",
-            "example": "12345"
+            "example": "1100100000",
+            "nullable": true
           },
           "payment_modality": {
             "type": "string",
-            "example": "01"
+            "example": "04",
+            "nullable": true
           },
           "coverage": {
             "type": "string",
-            "example": "01"
+            "example": "16",
+            "nullable": true
           },
           "contract_number": {
             "description": "Número de contrato. Si no se envía, `justification_without_contract` es obligatorio.",
@@ -14950,6 +15340,36 @@
             "type": "string",
             "format": "email",
             "example": "cliente@ejemplo.com"
+          },
+          "country_id": {
+            "description": "ID del país (`GET /api/ubl2.1/countries`, 249 países ISO 3166-1 alfa-2). Para Documento Soporte a no residentes informe el ID del país extranjero.",
+            "type": "integer",
+            "example": 45,
+            "nullable": true
+          },
+          "city_id": {
+            "description": "ID de la ciudad DANE en Colombia (`GET /api/ubl2.1/cities`). Omitir cuando el tercero sea no residente fuera de Colombia.",
+            "type": "integer",
+            "example": 149,
+            "nullable": true
+          },
+          "city_name": {
+            "description": "Nombre libre de la ciudad para terceros no residentes (cuando no aplica `city_id`).",
+            "type": "string",
+            "example": "SHANGHAI",
+            "nullable": true
+          },
+          "address": {
+            "description": "Dirección física del tercero (obligatoria para serializar `<cac:PhysicalLocation>` y `<cac:Country>` en proveedores no residentes).",
+            "type": "string",
+            "example": "Nanjing West Road 100",
+            "nullable": true
+          },
+          "postal_code": {
+            "description": "Código postal del tercero.",
+            "type": "string",
+            "example": "200040",
+            "nullable": true
           }
         },
         "type": "object"
@@ -14967,33 +15387,41 @@
           "dni": {
             "description": "NIT del consorciado sin dígito de verificación (sin duplicados en el arreglo).",
             "type": "string",
+            "maxLength": 13,
+            "minLength": 3,
             "example": "900123456"
           },
           "dv": {
             "description": "Dígito de verificación del NIT (módulo 11 DIAN). Opcional; si se envía se valida frente a dni.",
             "type": "string",
-            "nullable": true,
-            "example": "8"
+            "maxLength": 1,
+            "example": "8",
+            "nullable": true
           },
           "company_name": {
             "description": "Razón social o nombre del consorciado.",
             "type": "string",
+            "maxLength": 450,
+            "minLength": 5,
             "example": "CONSORCIADO EJEMPLO S.A.S."
           },
           "tax_level_id": {
-            "description": "ID de responsabilidad fiscal (1: O-13, 2: O-15, 3: O-23, 4: O-47, 5: R-99-PN).",
             "type": "integer",
-            "example": 5
+            "example": 5,
+            "description": "ID de responsabilidad fiscal (1: O-13, 2: O-15, 3: O-23, 4: O-47, 5: R-99-PN)."
           },
           "tax_regime_id": {
-            "description": "ID de régimen tributario (1: Responsable de IVA 48, 2: No responsable de IVA 49).",
             "type": "integer",
-            "example": 2
+            "example": 2,
+            "description": "ID de régimen tributario (1: Responsable de IVA 48, 2: No responsable de IVA 49)."
           },
           "participation_percent": {
             "description": "Porcentaje de participación en el consorcio. La suma total del arreglo debe ser igual a 100.",
             "type": "number",
             "format": "float",
+            "maximum": 100,
+            "minimum": 0,
+            "exclusiveMinimum": true,
             "example": 60
           }
         },
@@ -15024,12 +15452,6 @@
             "type": "string",
             "example": "TIJERA NECROPSIA AVES"
           },
-          "notes": {
-            "description": "Nota adicional a nivel de línea (cbc:Note en facturas, documento soporte y notas crédito/débito incluidas POS). Obligatorio en la línea de Administración para AIU.",
-            "type": "string",
-            "nullable": true,
-            "example": "Nota de detalle de la línea"
-          },
           "code": {
             "type": "string",
             "example": "HMT83"
@@ -15053,6 +15475,20 @@
             "items": {
               "$ref": "#/components/schemas/TaxTotal"
             }
+          },
+          "tax_retentions": {
+            "description": "Retenciones por línea (`cac:WithholdingTaxTotal`): `tax_id` `5` (ReteIVA), `6` (ReteRenta) o `7` (ReteICA; no permitido en Documento Soporte por regla DIAN `DSAY13`).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxTotal"
+            },
+            "nullable": true
+          },
+          "notes": {
+            "description": "Nota adicional a nivel de línea (cbc:Note en facturas, documento soporte y notas crédito/débito incluidas POS). Obligatorio en la línea de Administración para AIU.",
+            "type": "string",
+            "nullable": true,
+            "example": "Nota de detalle de la línea"
           }
         },
         "type": "object"
@@ -15079,8 +15515,13 @@
             "description": "Ajuste opcional por redondeo (cbc:PayableRoundingAmount). Campo recomendado; acepta valores numéricos positivos o negativos (excepción DIAN VLR01). Si es 0 se omite del XML.",
             "type": "number",
             "format": "float",
-            "nullable": true,
-            "example": 0.76
+            "example": 0.76,
+            "nullable": true
+          },
+          "payable_amount": {
+            "type": "number",
+            "format": "float",
+            "example": 224
           },
           "rounding": {
             "description": "Alias opcional de payable_rounding_amount dentro de legal_monetary_totals (también aceptado en la raíz del JSON). Precedencia: payable_rounding_amount > rounding anidado > rounding en raíz.",
@@ -15088,11 +15529,6 @@
             "format": "float",
             "nullable": true,
             "example": 0.76
-          },
-          "payable_amount": {
-            "type": "number",
-            "format": "float",
-            "example": 224
           }
         },
         "type": "object"
@@ -15124,11 +15560,20 @@
       },
       "EventRequest": {
         "title": "Solicitud de Evento RADIAN",
-        "description": "Cuerpo de la petición para registrar un evento RADIAN sobre un documento recibido (acuse de recibo, reclamo, recibo del bien, aceptación).",
+        "description": "Cuerpo de la petición para registrar un evento RADIAN sobre un documento recibido por el adquiriente (030 → 032 → 031/033). El evento 034 (Aceptación Tácita) corresponde al emisor y usa POST /api/ubl2.1/events/tacit-acceptance/{trackId}.",
+        "required": [
+          "code"
+        ],
         "properties": {
           "code": {
-            "description": "Código del tipo de evento RADIAN (030=Acuse de recibo de Factura Electrónica de Venta, 031=Reclamo de la Factura Electrónica de Venta, 032=Recibo del bien y/o prestación del servicio, 033=Aceptación expresa, 034=Aceptación Tácita). Cuando code=031, el campo claim_code es obligatorio.",
+            "description": "Código del tipo de evento RADIAN del adquiriente (030=Acuse de recibo de Factura Electrónica de Venta, 031=Reclamo de la Factura Electrónica de Venta, 032=Recibo del bien y/o prestación del servicio, 033=Aceptación expresa). Respeta el orden DIAN FEV v1.9: 032 exige 030 aceptado; 031 y 033 exigen 030 y 032 aceptados dentro de 3 días hábiles. Cuando code=031, claim_code es obligatorio.",
             "type": "string",
+            "enum": [
+              "030",
+              "031",
+              "032",
+              "033"
+            ],
             "example": "030"
           },
           "claim_code": {
@@ -15306,6 +15751,50 @@
             "description": "UUID de una sub-cuenta propia (Casa de Software). Sin él se usa la empresa del token",
             "type": "string",
             "format": "uuid",
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
+      "PrepaidPaymentItem": {
+        "title": "Pago Anticipado / Recaudo Sector Salud (cac:PrepaidPayment)",
+        "properties": {
+          "id": {
+            "description": "Consecutivo del grupo empezando en '1' (por defecto se asigna automáticamente 1..N).",
+            "type": "string",
+            "example": "1",
+            "nullable": true
+          },
+          "scheme_id": {
+            "description": "Código de concepto de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo). Requerido en sector salud.",
+            "type": "string",
+            "example": "01",
+            "nullable": true
+          },
+          "paid_amount": {
+            "description": "Valor del pago o recaudo (`xsd:decimal`, sin separador de miles).",
+            "type": "number",
+            "format": "float",
+            "example": 8400
+          },
+          "received_date": {
+            "description": "Fecha de recepción del recaudo (AAAA-MM-DD).",
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-22"
+          },
+          "paid_date": {
+            "description": "Fecha opcional de realización del pago (AAAA-MM-DD).",
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-22",
+            "nullable": true
+          },
+          "instruction_id": {
+            "description": "Instrucciones opcionales relativas al pago (15 a 5000 caracteres si se envía — regla DIAN FBD08).",
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 15,
             "nullable": true
           }
         },

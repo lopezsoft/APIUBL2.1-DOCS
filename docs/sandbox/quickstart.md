@@ -477,9 +477,21 @@ El sandbox ofrece paridad funcional total con el entorno de producción para los
 | `/events/reception-people/mode` | `PUT` | Cambiar el modo de eventos de la empresa (`send_events`) |
 | `/events/reception-people/{uuid}` | `PUT` · `DELETE` | Actualizar o eliminar una persona de recepción |
 | `/events/reception-people/{uuid}/default` | `POST` | Marcar una persona de recepción como la de por defecto |
-| `/status/zip/{trackId}` | `POST` | Consultar estado ZIP de envío |
+| `/status/zip/{trackId}` | `POST` | ⚠️ **Bloqueado en Sandbox (`403 NOT_AVAILABLE_IN_SANDBOX`)**: consulta ZIP directo a DIAN solo aplica en Producción |
 | `/status/document/{trackId}` | `POST` | Consultar estado del documento |
 | `/documents/{uuid}/files` | `GET` | Obtener archivos asociados (PDF, XML, ApplicationResponse) |
+
+### 🚫 Endpoints no disponibles en Sandbox (HTTP 403) {#no-disponibles-sandbox}
+
+En Sandbox la empresa firma con el certificado de pruebas (`DummyCertificate`) y las consultas directas a los webservices SOAP de la DIAN responden **HTTP 403** con `error_code: "NOT_AVAILABLE_IN_SANDBOX"`, e incluyen `operation` y `how_to_proceed`:
+
+| Endpoint | Uso en Producción | Alternativa en Sandbox (`how_to_proceed`) |
+|---|---|---|
+| `GET /acquirer` | Consulta datos del adquiriente en DIAN | Envía los datos del cliente directamente dentro del objeto `customer` al emitir |
+| `GET /numbering-range` | Consulta rangos autorizados en DIAN | Registra tu resolución de pruebas mediante `POST /resolutions` |
+| `GET /exchange-emails` | Consulta correo de intercambio registrado en DIAN | Informa el correo del adquiriente directamente al emitir |
+| `POST /status/zip/{trackId}` | Consulta `GetStatusZip` en DIAN | El resultado llega de forma síncrona en `response` al emitir o consulta `GET /documents/{uuid}` |
+| `POST /status/document/test/{trackId}` | Consulta estado del documento en habilitación DIAN | El resultado llega de forma síncrona en `response` al emitir o consulta `GET /documents/{uuid}` |
 
 ### 🛠️ 3. Configuración, Catálogos y Utilidades
 
@@ -508,7 +520,7 @@ El sandbox ofrece paridad funcional total con el entorno de producción para los
 | **Firma Digital** | Certificado digital de firma emitido por entidad de certificación (ONAC) | Certificado digital de prueba (*Test Cert*) asignado automáticamente |
 | **Persistencia** | Datos persistidos en base de datos de producción | Aislamiento completo de base de datos |
 | **Autenticación** | JWT estándar | JWT estándar con credenciales de Sandbox |
-| **Endpoints Disponibles** | 20 módulos oficiales | **100% de paridad funcional** |
+| **Endpoints Disponibles** | 22 módulos oficiales | **100% de paridad funcional** (salvo consultas SOAP directas DIAN) |
 | **Tasa de Cambio (TRM)** | Consulta en tiempo real de la TRM oficial | Valores adaptables y controlables |
 
 ---

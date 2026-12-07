@@ -587,16 +587,19 @@ Ninguno de estos casos se resuelve emitiendo el documento con **otro número**. 
   "message": "No se obtuvo una respuesta definitiva para el documento LZT2002 y es posible que la DIAN lo haya recibido. No lo emita de nuevo: consulte su estado con el uuid del envío antes de cualquier reintento. Detalle: Error interno del servidor. ...",
   "reference": "3b0c6f5e-8d2a-4c7e-9f1b-2a6d5e4c3b21",
   "code": "DOCUMENT_POSSIBLY_SENT",
+  "XmlDocumentKey": "b7a1f3e09c2d...",
   "data": {
     "uuid": "dde72910-eb42-11ef-9b27-f02f74cac485",
-    "document_number": "LZT2002"
+    "document_number": "LZT2002",
+    "document_key": "b7a1f3e09c2d...",
+    "XmlDocumentKey": "b7a1f3e09c2d..."
   }
 }
 ```
 
-**Causa:** el error (timeout, respuesta inesperada o fallo al guardar) ocurrió **después** de transmitir el documento a la DIAN. El consecutivo se conserva.
+**Causa:** el error (timeout, respuesta inesperada o fallo al guardar) ocurrió **después** de transmitir el documento a la DIAN. La API persiste preventivamente los datos y el `XmlDocumentKey` para permitir verificación posterior sin perder el consecutivo.
 
-**Solución:** no reemitas. Consulta `GET /documents/{uuid}` con `data.uuid` (o `GET /status`) y actúa según su estado. Si reportas el caso a soporte, incluye `reference`.
+**Solución:** no reemitas. Consulta `GET /documents/{uuid}` con `data.uuid` (o `GET /status` / `data.document_key`) y actúa según su estado. Si reportas el caso a soporte, incluye `reference`.
 
 ### ❌ "El uuid proporcionado ya se usó en otro documento de la empresa"
 
@@ -615,12 +618,12 @@ Ninguno de estos casos se resuelve emitiendo el documento con **otro número**. 
 
 ### ⚠️ Avisos de regla 90: `ALREADY_AUTHORIZED_*` / `ALREADY_PROCESSED_NOT_CONFIRMED`
 
-En producción, cuando la DIAN responde "documento procesado anteriormente" (regla 90), la API concilia el número con la DIAN y lo informa en `warnings`:
+En producción, cuando la DIAN responde "documento procesado anteriormente" (regla 90) o al reenviar un número ya transmitido, la API concilia el número comparando total, contraparte, cantidad de ítems y detalle de cada línea UBL:
 
 | `code` | Significado | Acción |
 |---|---|---|
-| `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado. | Ninguna: el documento es válido. |
-| `ALREADY_AUTHORIZED_OTHER_CONTENT` | La DIAN autorizó ese número con **otro contenido**. El documento enviado no se marcó como válido. | No lo reenvíes con ese número; consulta el documento autorizado. |
+| `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado (HTTP `200`). | Ninguna: el documento es válido. |
+| `ALREADY_AUTHORIZED_OTHER_CONTENT` | La DIAN autorizó ese número con **otros ítems o montos**. La API protege el registro autorizado en BD (no sobrescribe ni retransmite; devuelve **HTTP `409 Conflict`** si la autorización ya existía o rechazo DIAN en el intento inicial). | No lo reenvíes con ese número; consulta el documento autorizado o emite el nuevo pedido con el siguiente consecutivo. |
 | `ALREADY_PROCESSED_NOT_CONFIRMED` | La DIAN indicó que lo procesó, pero no confirmó la autorización. | Consulta su estado antes de reenviarlo. |
 
 ### ⚠️ Avisos posteriores a la aceptación: `PDF_NOT_GENERATED` / `EMAIL_NOT_SENT` / `ATTACHED_DOCUMENT_NOT_GENERATED`
@@ -754,6 +757,14 @@ Encuentra rápidamente la causa probable y la solución recomendada para el cód
 | `503 DIAN_STATUS_UNAVAILABLE` | 🔌 No se confirmó el envío anterior (no se transmitió) | 🔄 Reintenta más tarde con el mismo número |
 | `DOCUMENT_POSSIBLY_SENT` | 📡 Fallo después de transmitir | 🚫 No reemitas; consulta `GET /documents/{uuid}` |
 | `409 uuid ya se usó` | 🆔 `uuid` anti-duplicados repetido | 🔍 Consulta ese documento o usa un `uuid` nuevo |
+| `409 ALREADY_AUTHORIZED_OTHER_CONTENT` | 🔄 Número autorizado con otros ítems/montos | ➕ No sobrescribe BD; emite el nuevo pedido con otro consecutivo |
+| `403 NOT_AVAILABLE_IN_SANDBOX` | 🧪 Consulta SOAP DIAN directa en Sandbox | 📖 Revisa `how_to_proceed` o ejecuta la operación en Producción |
+| `403 TOKEN_SCOPE_FORBIDDEN` | 🔐 Token limitado a `reception-connector` | 🔑 Usa un PAT sin scope restrictivo para otros módulos |
+| `404 ACQUIRER_NOT_FOUND` | 👤 Adquiriente o certificado no hallado en DIAN | 🔎 Verifica NIT/cédula sin guiones ni DV (`502`/`503`/`504` indican fallo temporal DIAN) |
+| `422 RECEIVER_NIT_MISMATCH` | 🏢 NIT receptor del lote no coincide con empresa | ✔️ Verifica `expected_receiver_nit` / filas del archivo DIAN |
+| `429 RATE_LIMITED` | 🚦 Límite de tasa excedido (`reception-heavy`) | ⏱️ Respeta el header `Retry-After` (máx. 20 req/min por empresa) |
+| `DSAY13` | 🧾 ReteICA (`tax_id: 7`) en Documento Soporte | ❌ Solo se permiten ReteIVA (`5`) y ReteRenta (`6`) en DS |
+| `DSAJ17b` | 🌍 País inválido en DS a no residentes | 🗺️ Usa un `country_id` oficial de `GET /countries` (249 países DIAN) |
 | `warnings` `ALREADY_*` | 🔁 Regla 90 conciliada | 📖 Revisa el `code` del aviso |
 | `warnings` `PDF_NOT_GENERATED` / `EMAIL_NOT_SENT` | 📄 Falló un paso posterior | ✅ Documento válido: no lo reenvíes |
 | `Currency invalid for export` | 💱 Moneda incorrecta | 💵 Usa currency_id: 272 (USD) |

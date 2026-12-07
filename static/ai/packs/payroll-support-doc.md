@@ -2,7 +2,7 @@
 
 > Nómina individual, notas de ajuste (reemplazo y eliminación), Documento Soporte en adquisiciones a no obligados (residentes y no residentes).
 
-- **Versión API:** v3.10.0
+- **Versión API:** v3.12.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/payroll-support-doc.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -73,6 +73,11 @@ Content-Type: application/json
 - Documento Soporte **Residente**.
 - Documento Soporte **No Residente**.
 - Casos especiales: IVA + RTE IVA, con decimales.
+
+:::warning Reglas DIAN recientes en Documento Soporte (`DSAY13` y `DSAJ17b`)
+- **Retenciones (`tax_retentions`):** puedes enviar retenciones a nivel de documento o línea mediante [`tax_retentions`](https://docs.matias-api.com/docs/billing-fields#tax_retentions) (o en `tax_totals` con deduplicación cruzada). Son informativas y no se restan de `payable_amount`. Por regla DIAN **`DSAY13`**, el Documento Soporte **solo admite ReteIVA (`tax_id: 5`) y ReteRenta (`tax_id: 6`)**; **no admite ReteICA (`tax_id: 7`)**.
+- **Proveedores no residentes (`DSAJ17b`):** usa `operation_type_id: 10` (`11` No Residente), informa el `country_id` del país extranjero desde [`GET /countries`](https://docs.matias-api.com/docs/endpoints/public-dian.md) (249 países oficiales alineados con la DIAN), omite `city_id` y envía `customer.address` (obligatoria para `<cac:PhysicalLocation>` y `<cac:Country>`), `customer.city_name` y `customer.postal_code`.
+:::
 
 **cURL**
 
@@ -1219,6 +1224,7 @@ A continuación se describen los campos que componen la nómina electrónica.
 ### Horas Extras Nocturnas (`HENs`), Horas de Recargo Nocturno (`HRNs`), Horas Extras Diurnas en Día Festivo (`HEDDFs`), etc.
 
 - Cada tipo de hora extra o recargo tiene campos para `start_time`, `final_hour`, `amount`, `percentage`, y `payment`, adaptándose según el tipo específico.
+- **Formato de `@Porcentaje` en XML:** la API normaliza automáticamente `percentage` a **2 decimales** (`0.00`, longitud decimal de 4 a 6 caracteres exigida por la DIAN) en los 7 nodos (`HED`, `HEN`, `HRN`, `HEDDF`, `HRDDF`, `HENDF`, `HRNDF`), incluidos los porcentajes de la **Ley 2466 de 2025**.
 
 ### Vacaciones (`vacations`)
 
@@ -1283,13 +1289,17 @@ teletrabajo (`teleworking`), bonificación por retiro (`withdrawal_bonus`), inde
 
 ### Salud (`health`)
 
-- `percentage`: STRING. Porcentaje de deducción por concepto de salud.
-- `deduction`: STRING. Monto deducido por salud.
+- `percentage`: STRING (`numeric|min:0`). Porcentaje de deducción por concepto de salud.
+- `deduction`: STRING (`numeric|min:0`). Monto deducido por salud.
 
 ### Fondo de Pensiones (`pension_fund`)
 
-- `percentage`: STRING. Porcentaje de deducción por fondo de pensiones.
-- `deduction`: STRING. Monto deducido por fondo de pensiones.
+- `percentage`: STRING (`numeric|min:0`). Porcentaje de deducción por fondo de pensiones.
+- `deduction`: STRING (`numeric|min:0`). Monto deducido por fondo de pensiones.
+
+:::info Nodos `<Salud>` y `<FondoPension>` obligatorios en `0.00`
+Tanto `<Salud>` como `<FondoPension>` se emiten obligatoriamente en el XML **incluso cuando ambos valores (`percentage` y `deduction`) son `0.00`** (por ejemplo en pensionados activos o aprendices), evitando los rechazos DIAN **`ZB01`**, **`NIE164`** y **`NIE166`**.
+:::
 
 ### Fondo de Solidaridad Pensional (`fundSP`)
 

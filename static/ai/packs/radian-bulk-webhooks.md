@@ -2,19 +2,199 @@
 
 > Acuse de recibo, recibo del bien, aceptación expresa/tácita, rechazo, envío masivo asíncrono (API Bulk), Webhooks HMAC y consultas DIAN.
 
-- **Versión API:** v3.10.0
+- **Versión API:** v3.12.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/radian-bulk-webhooks.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
 
 ## Páginas incluidas en este paquete
 
+- [Endpoints Públicos, Tablas DIAN y Funciones Auxiliares](https://docs.matias-api.com/docs/endpoints/public-dian.md)
 - [Envío Masivo (Bulk) — Referencia de Endpoints](https://docs.matias-api.com/docs/endpoints/bulk-documents.md)
 - [Búsqueda y Estados de Documentos](https://docs.matias-api.com/docs/endpoints/queries-status.md)
+- [Envío y Reenvío de Correos](https://docs.matias-api.com/docs/endpoints/email-sending.md)
+- [Registros de Email](https://docs.matias-api.com/docs/endpoints/email-logs.md)
+- [Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md)
 - [API de Eventos RADIAN](https://docs.matias-api.com/docs/endpoints/events-radian.md)
 - [Webhooks](https://docs.matias-api.com/docs/endpoints/webhooks.md)
-- [Endpoints Públicos, Tablas DIAN y Funciones Auxiliares](https://docs.matias-api.com/docs/endpoints/public-dian.md)
-- [Envío Masivo de Documentos (Bulk)](https://docs.matias-api.com/docs/bulk-documents.md)
+- [Guía de Arquitectura — Envío Masivo (Bulk)](https://docs.matias-api.com/docs/bulk-documents.md)
+
+---
+
+<!-- Fuente: https://docs.matias-api.com/docs/endpoints/public-dian -->
+
+# 🟢 Endpoints Públicos, Tablas DIAN y Funciones Auxiliares
+
+:::tip Sin autenticación — Acceso libre
+Estos endpoints obtienen tablas paramétricas DIAN, catálogos del sistema y funciones auxiliares de cálculo. **No requieren token** ni parámetro `client_uuid`.
+:::
+
+### Respuesta Estándar de Catálogos
+
+Todas las respuestas de consulta de catálogos siguen este patrón:
+
+```json
+{
+  "dataRecords": {
+    "data": [
+      { "id": 1, "code": "01", "name": "Factura de Venta" }
+    ]
+  },
+  "success": true
+}
+```
+
+---
+
+## 📋 Tablas Referenciadas DIAN
+
+**¿Cuándo usar?** Para obtener códigos válidos antes de construir y enviar un documento electrónico.
+
+**📄 Documentos Electrónicos**
+
+| Endpoint | Uso | Ejemplo de Respuesta |
+|----------|-----|---------------------|
+| `GET /destination-environment` | Ambiente de Destino | Producción, Pruebas |
+| `GET /document-type` | Tipos de Documentos | `01`=Factura, `02`=Exportación, etc. |
+| `GET /payment-methods` | Métodos de Pago | Formas de pago válidas |
+| `GET /payment-means` | Medios de Pago | Efectivo, Tarjeta, etc. |
+| `GET /identity-documents` | Identidades | CC, NIT, Pasaporte, etc. |
+| `GET /organization-type` | Tipo de Organización | `1`=Persona Jurídica, `2`=Natural |
+| `GET /fiscal-regime` | Régimen Fiscal | Responsabilidades fiscales |
+| `GET /accounting-regime` | Régimen Contable | Códigos contables |
+| `GET /delivery-conditions` | INCOTERMS | Términos de entrega |
+| `GET /correction-notes` | Motivos de corrección | Notas crédito/débito |
+| `GET /discount-codes` | Códigos de descuento | Tipos de descuento |
+| `GET /operation-type` | Tipo de operación | Nacional, Exportación |
+| `GET /taxes` | Tributos e impuestos | IVA, ICA, INC, etc. |
+| `GET /quantity-units` | Unidades de cantidad | Kg, Lt, Pz, etc. |
+| `GET /type-item-identifications` | Identificación de Ítem | Estándar del contribuyente |
+| `GET /reference-price` | Unidad de referencia | Precios referenciales |
+| `GET /cities` | Ciudades | Parámetro opcional: `?code=` |
+| `GET /departments` | Departamentos | Departamentos de Colombia |
+| `GET /countries` | Países | Catálogo de **249 países ISO 3166-1 alfa-2** del Anexo Técnico DIAN 1.9, con nombres oficiales en español alineados con la DIAN (previene el rechazo `DSAJ17b` en Documento Soporte a no residentes) |
+| `GET /currencies` | Monedas | Monedas |
+
+**🏥 Sector Salud**
+
+| Endpoint | Uso |
+|----------|-----|
+| `GET /health/user-type` | Tipo de usuario |
+| `GET /health/contracting` | Modalidad de contratación vigente (`01` a `04`) |
+| `GET /health/coverage` | Cobertura o plan de beneficios (`01` a `17`, incluidas `16` UPC Contributivo y `17` UPC Subsidiado) |
+| `GET /health/collection-concepts` | Conceptos de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo [solo XML], `05` No aplica [solo RIPS JSON]) |
+
+**💼 Nómina Electrónica**
+
+| Endpoint | Uso |
+|----------|-----|
+| `GET /ep/adjustment-note-type` | Tipo de ajuste a la nota de ajuste |
+| `GET /ep/contract-type` | Tipo de contrato |
+| `GET /ep/disability-type` | Tipo de discapacidad |
+| `GET /ep/extra-hours` | Horas extras |
+| `GET /ep/payroll-period` | Periodicidad de la nómina |
+| `GET /ep/worker-type` | Tipo de trabajo |
+| `GET /ep/worker-subtype` | Subtipo de trabajo |
+
+---
+
+## 🛠️ Funciones Auxiliares Públicas
+
+**GET /numbers-to-letters — Convertir Números a Letras**
+
+```http
+GET {{url}}/numbers-to-letters?number={number}&money={money}&money2={money2}
+GET {{url}}/numbersToLetters/{numero}
+```
+
+**Descripción:** Convierte una cifra numérica a su representación textual en letras (útil para la leyenda monetaria en representaciones gráficas de facturas).
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `number` / `numero` | query / path | ✅ Sí | Número o importe a convertir (ej. `58547125`). |
+| `money` | query | No | Denominación en singular (ej. `PESO`, `DÓLAR`). |
+| `money2` | query | No | Denominación de fracción (ej. `CENTAVO`). |
+
+**cURL**
+
+```bash
+curl "{{url}}/numbers-to-letters?number=58547125&money=PESO&money2=CENTAVO"
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.get(`${url}/numbers-to-letters`, {
+  params: { number: 58547125, money: 'PESO', money2: 'CENTAVO' }
+});
+const text = response.data.letters;
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->get("{$url}/numbers-to-letters", [
+    'query' => ['number' => 58547125, 'money' => 'PESO', 'money2' => 'CENTAVO'],
+]);
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "letters": "CINCUENTA Y OCHO MILLONES QUINIENTOS CUARENTA Y SIETE MIL CIENTO VEINTICINCO PESOS M/CTE",
+  "success": true
+}
+```
+
+**GET /digit-verification — Calcular Dígito de Verificación (DV)**
+
+```http
+GET {{url}}/digit-verification?Number={Number}
+GET {{url}}/dv/{nit}
+```
+
+**Descripción:** Calcula el dígito de verificación oficial según el algoritmo módulo 11 de la DIAN.
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `Number` / `nit` | query / path | ✅ Sí | NIT sin dígito de verificación ni guiones (ej. `900123456`). |
+
+**cURL**
+
+```bash
+curl "{{url}}/digit-verification?Number=900123456"
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.get(`${url}/digit-verification`, {
+  params: { Number: '900123456' }
+});
+const dv = response.data.digit; // 7
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->get("{$url}/digit-verification", [
+    'query' => ['Number' => '900123456'],
+]);
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "digit": 7,
+  "nit": "900123456-7"
+}
+```
 
 ---
 
@@ -1216,113 +1396,13 @@ Obtiene información del documento registrado en el API, su estado de validació
 
 ## 📧 Correos y Adquirentes
 
-**POST /documents/sendmail/to · /documents/sendmail/{trackId} — Envío y Reenvío de Correos**
+:::info Endpoints de correo en sección dedicada
+Los endpoints de envío y reenvío de correos electrónicos ahora tienen su propia página dentro de **📧 Correos Electrónicos**:
 
-```http
-POST {{url}}/documents/sendmail/to?client_uuid={{client_uuid}}
-POST {{url}}/documents/sendmail/{trackId}?client_uuid={{client_uuid}}
-Authorization: Bearer {token}
-```
-
-Permite enviar un correo libre con archivos en base64 (`/sendmail/to`) o reenviar por CUFE/CUDE un documento ya validado (`/sendmail/{trackId}`) al adquirente u otros destinatarios.
-
-**Parámetros:**
-
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `trackId` | path | Solo en `/sendmail/{trackId}` | CUFE/CUDE (`XmlDocumentKey`) de un documento de la empresa. |
-| `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
-
-**Body:**
-
-| Campo | Endpoint | Requerido | Descripción |
-|---|---|---|---|
-| `email_to` | Ambos | ✅ Sí | Una o varias direcciones separadas por `,` o `;` (más de 10 caracteres en total). En `/sendmail/{trackId}` no puede contener espacios; en `/sendmail/to` los espacios se eliminan. |
-| `subject` | `/sendmail/to` | No | Asunto del correo. |
-| `title` | `/sendmail/to` | No | Título del cuerpo del correo. |
-| `message` | `/sendmail/to` | No | Texto del cuerpo del correo. |
-| `documents` | `/sendmail/to` | No | Archivos a adjuntar: arreglo de objetos con `name`, `content` (base64) y `mime`. |
-| `attachments` | `/sendmail/to` | No | Adjuntos adicionales del usuario, con la misma estructura del campo [`attachments`](https://docs.matias-api.com/docs/billing-fields#attachments-new) de la emisión. |
-
-**cURL**
-
-```bash
-curl -X POST "{{url}}/documents/sendmail/{{trackId}}" \
-  -H "Authorization: Bearer {token}" \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{"email_to": "compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com"}'
-```
-
-**JavaScript (Axios)**
-
-```js
-const response = await axios.post(
-  `${url}/documents/sendmail/to`,
-  {
-    email_to: 'compras@cliente-ejemplo.com',
-    subject: 'Factura LZT836',
-    title: 'Factura electrónica',
-    message: 'Adjuntamos su factura.',
-    documents: [{ name: 'factura.pdf', content: pdfBase64, mime: 'application/pdf' }]
-  },
-  { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
-);
-```
-
-**PHP (Guzzle)**
-
-```php
-$response = $client->post("{$url}/documents/sendmail/{$trackId}", [
-    'headers' => ['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'],
-    'json'    => ['email_to' => 'compras@cliente-ejemplo.com'],
-]);
-```
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-El envío es asíncrono: la respuesta confirma que el proceso inició y no devuelve la lista de destinatarios.
-
-```json
-{
-  "message": "Se ha iniciado el proceso de envío del correo electrónico.",
-  "success": true
-}
-```
-
-En `/sendmail/{trackId}` el correo de una factura adjunta el ZIP (PDF + AttachedDocument) más los adjuntos que haya cargado el usuario; el PDF no se adjunta suelto.
-
-**🛡️ Validación de destinatarios (HTTP 400)**
-
-Antes de encolar el correo, en los dos endpoints se valida **cada** destinatario: el formato de la dirección y que su dominio pueda recibir correo. Si **una sola** dirección no puede recibir correo, se bloquea el envío completo:
-
-```json
-{
-  "success": false,
-  "message": "El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) no puede(n) recibir correo. Verifique que estén bien escritas: compras@dominio-inexistente.com (el dominio dominio-inexistente.com no existe o no recibe correo), ventas@ (formato inválido)"
-}
-```
-
-Si algún destinatario figura en la lista de supresión (por rebotes permanentes o quejas de spam anteriores), también se bloquea con HTTP 400: `El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) de destinatario(s) se encuentra(n) en nuestra lista de supresión (...)`.
-
-Esta validación ocurre antes de buscar el documento: un correo inválido responde 400 aunque el `trackId` no exista.
-
-**❌ Otros errores de `/sendmail/{trackId}`**
-
-| HTTP | `message` |
-|---|---|
-| 400 | `Debe indicar, al menos un correo, a donde desea enviar el documento.` |
-| 404 | `El trackId del documento no existe en la base de datos.` |
-| 409 | `El documento no está validado por la DIAN y no puede enviarse por correo.` |
-| 404 | `No se encontró el documento para el envío de correo.` |
-| 400 | `No se puede enviar un correo electrónico a consumidor final.` |
-| 400 | `El documento nómina electrónica no está soportado para el envío de email.` |
-| 409 | `El documento {id} ya tiene N trabajo(s) de envío en proceso. Intente más tarde.` |
-| 400 | `Límite de destinatarios excedido. Máximo permitido: X, solicitados: Y` |
-| 400 | `No se pudo enviar el email a ningún destinatario. Errores: ...` |
-| 500 | `Error interno del servidor. Hay espacios en blanco en la lista de correos electrónicos.` (incluye `reference`) |
-
-En `/sendmail/to` aplica el mismo error 400 cuando falta `email_to` o es demasiado corto.
+- [`POST /documents/sendmail/to`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-to) — Envío de correo libre personalizado con archivos en base64.
+- [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid) — Reenvío de documento validado por CUFE/CUDE.
+- [Registros de Email](https://docs.matias-api.com/docs/endpoints/email-logs.md) · [Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md)
+:::
 
 **GET /acquirer — Consulta de Adquirente**
 
@@ -1331,14 +1411,19 @@ GET {{url}}/acquirer?identificationType=13&identificationNumber=1063279303&clien
 Authorization: Bearer {token}
 ```
 
-Retorna información asociada (como correos) de un Adquirente registrado previamente en las facturas.
+Retorna información asociada (como correos) de un Adquirente consultado directamente ante la DIAN (`GetAcquirer`). Requiere certificado digital activo de la empresa emisora.
+
+:::info Restricciones y entorno
+- **`identificationNumber`:** envía únicamente dígitos o caracteres alfanuméricos, **sin guiones ni dígito de verificación** (responde `422` si incluye `-`).
+- **Sandbox:** este endpoint responde `403 NOT_AVAILABLE_IN_SANDBOX` con `how_to_proceed` indicando enviar los datos directamente en `customer` al emitir.
+:::
 
 **Parámetros:**
 
 | Nombre | Ubicación | Requerido | Descripción |
 |---|---|---|---|
 | `identificationType` | query | ✅ Sí | Tipo de identificación (`13`=CC, `31`=NIT, etc.). |
-| `identificationNumber` | query | ✅ Sí | Número de documento del adquirente. |
+| `identificationNumber` | query | ✅ Sí | Número de documento del adquirente (alfanumérico, sin guiones ni DV). |
 | `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
 
 **✅ Respuesta Exitosa (HTTP 200)**
@@ -1363,6 +1448,17 @@ Retorna información asociada (como correos) de un Adquirente registrado previam
 }
 ```
 
+**❌ Errores**
+
+| HTTP | `error_code` | Causa |
+|:---:|---|---|
+| `403` | `NOT_AVAILABLE_IN_SANDBOX` | Consulta SOAP directa no disponible en Sandbox (requiere certificado real); incluye `how_to_proceed`. |
+| `404` | `ACQUIRER_NOT_FOUND` | Adquiriente o certificado digital no encontrado en la DIAN. |
+| `422` | — | Parámetros faltantes, inválidos o `identificationNumber` con guiones/dígitos de verificación. |
+| `502` | `DIAN_UPSTREAM_ERROR` | Error o respuesta inesperada del servicio SOAP `GetAcquirer` de la DIAN. |
+| `503` | `DIAN_UNAVAILABLE` | Servicio `GetAcquirer` de la DIAN temporalmente no disponible. |
+| `504` | `DIAN_TIMEOUT` | Tiempo de espera agotado al consultar a la DIAN. |
+
 **GET /exchange-emails — Intercambio de Correos**
 
 ```http
@@ -1370,7 +1466,7 @@ GET {{url}}/exchange-emails?client_uuid={{client_uuid}}
 Authorization: Bearer {token}
 ```
 
-Obtiene la lista de correos registrados para recepción en la plataforma.
+Obtiene la lista de correos registrados para recepción en la plataforma (en Sandbox responde `403 NOT_AVAILABLE_IN_SANDBOX`).
 
 **Parámetros:**
 
@@ -1392,7 +1488,7 @@ Authorization: Bearer {token}
 Obtiene las resoluciones y rangos de numeración activos de facturación.
 
 :::tip Sincronización con la DIAN
-Agrega `?sync=1` para forzar la sincronización del rango de numeración con los servicios SOAP de la DIAN (`GetNumberingRange`).
+Agrega `?sync=1` para forzar la sincronización del rango de numeración con los servicios SOAP de la DIAN (`GetNumberingRange`). En Sandbox este endpoint responde `403 NOT_AVAILABLE_IN_SANDBOX` (usa `POST /resolutions` para crear numeraciones de prueba).
 :::
 
 **Parámetros:**
@@ -1425,6 +1521,1055 @@ Agrega `?sync=1` para forzar la sincronización del rango de numeración con los
   "success": true
 }
 ```
+
+---
+
+<!-- Fuente: https://docs.matias-api.com/docs/endpoints/email-sending -->
+
+# 📤 Envío y Reenvío de Correos
+
+:::warning Autenticación Requerida
+Incluir en todos los endpoints de esta sección el header: `Authorization: Bearer {token}`
+:::
+
+:::info Parámetro Multi-Tenant: `client_uuid`
+Si operas como **Casa de Software**, envía `?client_uuid={{client_uuid}}` para enviar correos en nombre de una empresa cliente.
+
+```http
+GET {{url}}/company/customers
+Authorization: Bearer {token}
+```
+
+:::
+
+| Endpoint | Uso principal | Adjuntos | Marca blanca aplicada |
+|---|---|---|---|
+| [`POST /documents/sendmail/to`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-to) | Correo libre personalizado a uno o varios destinatarios | Archivos `documents` (base64) + `attachments` | `CUSTOM` ([ver Marca Blanca](https://docs.matias-api.com/docs/endpoints/email-branding.md)) |
+| [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid) | Reenvío de un documento electrónico ya validado por la DIAN | ZIP oficial (PDF + AttachedDocument) + `attachments` del documento | `INVOICE` ([ver Marca Blanca](https://docs.matias-api.com/docs/endpoints/email-branding.md)) |
+
+> Para auditar entregas y rebotes usa [Registros de Email](https://docs.matias-api.com/docs/endpoints/email-logs.md). Para reenviar correos de eventos RADIAN usa [`POST /events/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/events-radian#reenvio-correo), y para revisar tu cuota anual de envíos consulta [Almacenamiento y Correos del Plan](https://docs.matias-api.com/docs/endpoints/memberships-health#server-stats).
+
+---
+
+## ✉️ Envío de Correo Libre — `POST /documents/sendmail/to`
+
+```http
+POST {{url}}/documents/sendmail/to?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+Permite enviar de forma asíncrona un correo libre con asunto, título, mensaje personalizado y archivos codificados en base64. Aplica la marca blanca `CUSTOM` (logo, `primary_color`, `footer_text`, `secondary_color`; ver [Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md)) y la configuración de remitente y copia de la empresa ([Configuración de la Empresa](https://docs.matias-api.com/docs/endpoints/company#configuracion)).
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
+
+**Body:**
+
+| Campo | Tipo | Requerido | Default | Descripción |
+|---|---|---|---|---|
+| `email_to` | string | ✅ Sí | — | Una o varias direcciones separadas por `,` o `;` (más de 10 caracteres en total). Los espacios en blanco se eliminan automáticamente. |
+| `subject` | string | No | `"Titulo del correo"` | Asunto del correo. |
+| `title` | string | No | `"Titulo del correo"` | Título principal del cuerpo del correo. |
+| `message` | string | No | `"Mensaje del correo"` | Texto del cuerpo del correo. |
+| `documents` | array | No | `[]` | Archivos principales a adjuntar: arreglo de objetos con `name`, `content` (base64) y `mime`. |
+| `attachments` | array | No | `[]` | Adjuntos adicionales del usuario (máximo 4), con la misma estructura del campo [`attachments`](https://docs.matias-api.com/docs/billing-fields#attachments-new) de la emisión (`filename`, `content`, `content_type`). |
+
+### Ejemplos — `/documents/sendmail/to`
+
+**cURL**
+
+```bash
+curl -X POST "{{url}}/documents/sendmail/to" \
+  -H "Authorization: Bearer {token}" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email_to": "compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com",
+    "subject": "Factura LZT836",
+    "title": "Factura electrónica LZT836",
+    "message": "Adjuntamos su factura electrónica y soportes.",
+    "documents": [
+      {
+        "name": "factura-LZT836.pdf",
+        "content": "JVBERi0xLjQK...",
+        "mime": "application/pdf"
+      }
+    ],
+    "attachments": [
+      {
+        "filename": "orden-compra.pdf",
+        "content": "JVBERi0xLjQK...",
+        "content_type": "application/pdf"
+      }
+    ]
+  }'
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.post(
+  `${url}/documents/sendmail/to`,
+  {
+    email_to: 'compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com',
+    subject: 'Factura LZT836',
+    title: 'Factura electrónica LZT836',
+    message: 'Adjuntamos su factura electrónica y soportes.',
+    documents: [
+      { name: 'factura-LZT836.pdf', content: pdfBase64, mime: 'application/pdf' }
+    ],
+    attachments: [
+      { filename: 'orden-compra.pdf', content: attachmentBase64, content_type: 'application/pdf' }
+    ]
+  },
+  { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
+);
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->post("{$url}/documents/sendmail/to", [
+    'headers' => [
+        'Authorization' => "Bearer {$token}",
+        'Accept'        => 'application/json',
+    ],
+    'json' => [
+        'email_to'    => 'compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com',
+        'subject'     => 'Factura LZT836',
+        'title'       => 'Factura electrónica LZT836',
+        'message'     => 'Adjuntamos su factura electrónica y soportes.',
+        'documents'   => [
+            [
+                'name'    => 'factura-LZT836.pdf',
+                'content' => $pdfBase64,
+                'mime'    => 'application/pdf',
+            ],
+        ],
+        'attachments' => [
+            [
+                'filename'     => 'orden-compra.pdf',
+                'content'      => $attachmentBase64,
+                'content_type' => 'application/pdf',
+            ],
+        ],
+    ],
+]);
+```
+
+**✅ Respuesta Exitosa (HTTP 200) y Errores Comunes**
+
+El envío es asíncrono: la respuesta confirma que el proceso inició y no devuelve la lista de destinatarios.
+
+```json
+{
+  "message": "Se ha iniciado el proceso de envío del correo electrónico.",
+  "success": true
+}
+```
+
+- **HTTP 400** (`email_to` ausente o con 10 caracteres o menos): `Debe indicar, al menos un correo, a donde desea enviar el documento.`
+- **HTTP 413**: Cuota de almacenamiento excedida al guardar `attachments`.
+- También aplican las validaciones de destinatarios y lista de supresión descritas en [Validación de Destinatarios](https://docs.matias-api.com/docs/endpoints/email-sending#validacion-destinatarios).
+
+---
+
+## 🔁 Reenvío de Documento Validado — `POST /documents/sendmail/{trackId}`
+
+```http
+POST {{url}}/documents/sendmail/{trackId}?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+Reenvía por CUFE/CUDE un documento electrónico ya validado por la DIAN (factura, nota crédito/débito, documento soporte o POS) al adquirente u otros destinatarios. Adjunta el ZIP oficial (PDF + AttachedDocument) más los adjuntos que haya cargado el usuario (el PDF no se adjunta suelto) y aplica la marca blanca `INVOICE` ([Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md)).
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `trackId` | path | ✅ Sí | CUFE/CUDE (`XmlDocumentKey`) de un documento de la empresa. |
+| `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
+
+**Body:**
+
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `email_to` | string | ✅ Sí | Una o varias direcciones separadas por `,` o `;` (más de 10 caracteres en total). **No puede contener espacios**. |
+
+### Ejemplos — `/documents/sendmail/{trackId}`
+
+**cURL**
+
+```bash
+curl -X POST "{{url}}/documents/sendmail/{{trackId}}" \
+  -H "Authorization: Bearer {token}" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"email_to": "compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com"}'
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.post(
+  `${url}/documents/sendmail/${trackId}`,
+  { email_to: 'compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com' },
+  { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
+);
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->post("{$url}/documents/sendmail/{$trackId}", [
+    'headers' => ['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'],
+    'json'    => ['email_to' => 'compras@cliente-ejemplo.com;contabilidad@cliente-ejemplo.com'],
+]);
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "message": "Se ha iniciado el proceso de envío del correo electrónico.",
+  "success": true
+}
+```
+
+**❌ Otros errores de `/sendmail/{trackId}`**
+
+| HTTP | `message` |
+|---|---|
+| 400 | `Debe indicar, al menos un correo, a donde desea enviar el documento.` |
+| 404 | `El trackId del documento no existe en la base de datos.` |
+| 409 | `El documento no está validado por la DIAN y no puede enviarse por correo.` |
+| 404 | `No se encontró el documento para el envío de correo.` |
+| 400 | `No se puede enviar un correo electrónico a consumidor final.` |
+| 400 | `El documento nómina electrónica no está soportado para el envío de email.` |
+| 409 | `El documento {id} ya tiene N trabajo(s) de envío en proceso. Intente más tarde.` |
+| 400 | `Límite de destinatarios excedido. Máximo permitido: X, solicitados: Y` |
+| 400 | `No se pudo enviar el email a ningún destinatario. Errores: ...` |
+| 500 | `Error interno del servidor. Hay espacios en blanco en la lista de correos electrónicos.` (incluye `reference`) |
+
+---
+
+## 🛡️ Validación de Destinatarios y Lista de Supresión
+
+Antes de encolar el correo, en **ambos endpoints** (`/sendmail/to` y `/sendmail/{trackId}`) se valida **cada** destinatario: el formato de la dirección y que su dominio pueda recibir correo. Si **una sola** dirección no puede recibir correo, se bloquea el envío completo con HTTP `400`:
+
+```json
+{
+  "success": false,
+  "message": "El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) no puede(n) recibir correo. Verifique que estén bien escritas: compras@dominio-inexistente.com (el dominio dominio-inexistente.com no existe o no recibe correo), ventas@ (formato inválido)"
+}
+```
+
+Si algún destinatario figura en la lista de supresión (por rebotes permanentes o quejas de spam anteriores), también se bloquea con HTTP `400`: `El envío fue bloqueado automáticamente porque la(s) siguiente(s) dirección(es) de destinatario(s) se encuentra(n) en nuestra lista de supresión (...)`.
+
+Esta validación ocurre antes de buscar el documento: un correo inválido responde `400` aunque el `trackId` no exista.
+
+---
+
+## 🔗 Otros Endpoints Relacionados con Correos
+
+- [Registros de Email](https://docs.matias-api.com/docs/endpoints/email-logs.md) — Consultar historial de entregas, rebotes, aperturas y avisos de no entregados.
+- [Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md) — Personalizar logo, colores y textos de correos `INVOICE`, `EVENT` y `CUSTOM`.
+- [Reenvío de correo de Eventos RADIAN](https://docs.matias-api.com/docs/endpoints/events-radian#reenvio-correo) — `POST /events/sendmail/{trackId}`.
+- [Verificación de correo de cuenta](https://docs.matias-api.com/docs/endpoints/intro-auth#verificacion-correo) — `POST /email/verification-notification`.
+- [Almacenamiento y cuota de correos del plan](https://docs.matias-api.com/docs/endpoints/memberships-health#server-stats) — `GET /memberships/server-stats/emails`.
+
+---
+
+<!-- Fuente: https://docs.matias-api.com/docs/endpoints/email-logs -->
+
+# 📧 Registros de Email
+
+:::warning Autenticación Requerida
+Incluir en todos los endpoints de esta sección el header: `Authorization: Bearer {token}`
+:::
+
+:::info Parámetro Multi-Tenant: `client_uuid`
+Si operas como **Casa de Software**, puedes auditar y consultar los registros de correos de tus empresas cliente agregando `?client_uuid={{client_uuid}}`.
+
+```http
+GET {{url}}/company/customers
+Authorization: Bearer {token}
+```
+
+:::
+
+Permite auditar el estado de entrega, rebotes y aperturas de los correos electrónicos enviados a los adquirentes con las representaciones gráficas (PDF) y archivos XML adjuntos.
+
+:::tip Endpoints relacionados de correo
+- [Envío y Reenvío de Correos](https://docs.matias-api.com/docs/endpoints/email-sending.md) (`POST /documents/sendmail/to` y `POST /documents/sendmail/{trackId}`)
+- [Marca Blanca de Correos](https://docs.matias-api.com/docs/endpoints/email-branding.md) (personalización de logo, colores y textos)
+:::
+
+---
+
+## 📋 Consulta de Logs de Envío
+
+Los tres endpoints devuelven solo los correos de la empresa del token (o la indicada con `client_uuid`).
+
+**📑 Campos de un registro de email**
+
+| Campo | Descripción |
+|---|---|
+| `id` | ID del registro de email. |
+| `company_id`, `company_name` | Empresa emisora. |
+| `customer_id`, `person_name` | Adquirente al que se envió el correo. |
+| `document_id` | ID interno del documento electrónico. |
+| `type_document_id`, `voucher_name` | Tipo de documento (ID y nombre). |
+| `message_id` | Identificador del mensaje en el proveedor de correo. |
+| `email` | Dirección de destino. |
+| `status` | `sent`, `delivered`, `bounced` o `complained`. Otros valores se devuelven tal cual. |
+| `status_translated` | `Enviado`, `Entregado`, `Rebotado` o `Reclamado`. |
+| `opens`, `clicks` | Número de aperturas y de clics. |
+| `last_opened_at`, `last_clicked_at` | Última apertura y último clic. |
+| `delivered_at`, `bounced_at`, `complained_at` | Fecha de entrega, de rebote y de queja. |
+| `bounce_type`, `bounce_subtype` | Tipo y subtipo de rebote, si lo hubo. |
+| `created_at`, `updated_at` | Fecha de creación y de última actualización del registro. |
+
+Las fechas sin sufijo vienen formateadas como `dd/mm/YYYY hh:mm:ss AM/PM`. Cada una tiene una variante `*_original` (por ejemplo `delivered_at_original`) con el valor sin formato (`YYYY-MM-DD HH:MM:SS`), útil para ordenar o comparar.
+
+**GET /email-logs — Listar Registros de Email**
+
+```http
+GET {{url}}/email-logs?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+Lista paginada de 20 registros por página, sin un orden garantizado. Usa `?page=` para navegar.
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `page` | query | No | Número de página (default: `1`). |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+:::note
+El tamaño de página es fijo (20). Un parámetro `limit` en este endpoint se ignora.
+:::
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "dataRecords": {
+    "current_page": 1,
+    "data": [
+      {
+        "id": 104,
+        "company_id": 120,
+        "company_name": "EMPRESA DE EJEMPLO SAS",
+        "customer_id": 55,
+        "person_name": "CLIENTE DE EJEMPLO SAS",
+        "document_id": 836,
+        "type_document_id": 7,
+        "voucher_name": "Factura electrónica de venta",
+        "message_id": "0100018d-ejemplo-000000",
+        "email": "cliente@ejemplo.com",
+        "status": "delivered",
+        "status_translated": "Entregado",
+        "opens": 1,
+        "last_opened_at": "20/08/2026 11:02:10 AM",
+        "last_opened_at_original": "2026-08-20 11:02:10",
+        "clicks": 0,
+        "last_clicked_at": null,
+        "last_clicked_at_original": null,
+        "delivered_at": "20/08/2026 10:15:35 AM",
+        "delivered_at_original": "2026-08-20 10:15:35",
+        "bounced_at": null,
+        "bounced_at_original": null,
+        "complained_at": null,
+        "complained_at_original": null,
+        "bounce_type": null,
+        "bounce_subtype": null,
+        "created_at": "20/08/2026 10:15:30 AM",
+        "created_at_original": "2026-08-20 10:15:30",
+        "updated_at": "20/08/2026 11:02:10 AM",
+        "updated_at_original": "2026-08-20 11:02:10"
+      }
+    ],
+    "per_page": 20,
+    "total": 1
+  },
+  "success": true
+}
+```
+
+El paginador incluye además los campos estándar (`from`, `to`, `last_page`, `links`, `next_page_url`, etc.).
+
+**GET /email-logs/{id} — Obtener Registro por ID**
+
+```http
+GET {{url}}/email-logs/{id}?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `id` | path | ✅ Sí | ID numérico del registro de email. |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+:::danger No disponible temporalmente
+Hoy este endpoint responde HTTP 500 en todos los casos. Mientras se corrige, consulta los registros con `GET /email-logs` o con `GET /email-logs/document/{document_id}`.
+:::
+
+**GET /email-logs/document/{document_id} — Buscar por ID de Documento**
+
+```http
+GET {{url}}/email-logs/document/{document_id}?type_document_id={type_document_id}&client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+Devuelve los correos enviados para un documento, del más reciente al más antiguo.
+
+**Parámetros:**
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `document_id` | path | ✅ Sí | ID interno del documento electrónico emitido (el `id` del documento, no su número). |
+| `type_document_id` | query | ✅ Sí | ID del tipo de documento. Sin él, la consulta no devuelve los correos del documento. |
+| `limit` | query | No | Registros por página (default: `15`). |
+| `page` | query | No | Número de página (default: `1`). |
+| `client_uuid` | query | No | UUID del cliente (Casa de Software). |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "dataRecords": {
+    "current_page": 1,
+    "data": [
+      {
+        "id": 104,
+        "document_id": 836,
+        "type_document_id": 7,
+        "voucher_name": "Factura electrónica de venta",
+        "email": "cliente@ejemplo.com",
+        "status": "delivered",
+        "status_translated": "Entregado",
+        "opens": 1,
+        "clicks": 0,
+        "delivered_at": "20/08/2026 10:15:35 AM",
+        "delivered_at_original": "2026-08-20 10:15:35",
+        "created_at": "20/08/2026 10:15:30 AM",
+        "created_at_original": "2026-08-20 10:15:30"
+      }
+    ],
+    "per_page": 15,
+    "total": 1
+  },
+  "success": true
+}
+```
+
+El ejemplo está recortado: cada elemento trae todos los [campos de un registro de email](https://docs.matias-api.com/docs/endpoints/email-logs#consulta-logs).
+
+---
+
+## 🔔 Avisos de Correos No Entregados
+
+Cuando un correo no se puede entregar, la plataforma avisa **solo a la cuenta maestra**, nunca al adquirente ni a la sub-cuenta:
+
+- **Sub-cuenta** de una Casa de Software: los avisos llegan a la **Casa de Software**.
+- **Casa de Software o cuenta directa:** recibe sus propios avisos.
+
+Los avisos cubren el documento no enviado, el envío fallido, el destinatario suprimido, el rebote o la queja del destinatario y el evento de recepción rechazado por la DIAN.
+
+**Destino:** la configuración `NOTIFICATIONEMAIL` de la cuenta maestra (ver `GET /company/settings`). Admite varias direcciones separadas por `;` o `,`. Si está vacía o no es válida, se usa el email de la empresa.
+
+**Resumen diario:** los rebotes, las quejas y los envíos bloqueados no generan un aviso por cada incidente. Se consolidan en **un único correo diario a las 07:00 (hora de Colombia)** por cuenta maestra, agrupado por emisor, dirección y motivo, con un archivo CSV de detalle. El resumen diario no se envía desde el ambiente sandbox.
+
+:::tip Cómo detectarlo en tu integración
+No dependas del correo de aviso. Cuando el envío del correo falla al emitir un documento, la respuesta de la emisión trae el warning `EMAIL_NOT_SENT` (ver [Facturas y POS](https://docs.matias-api.com/docs/endpoints/invoices-pos.md)). Para seguir la entrega después, consulta estos registros o suscríbete a los eventos `email.*` de [Webhooks](https://docs.matias-api.com/docs/endpoints/webhooks.md).
+:::
+
+---
+
+<!-- Fuente: https://docs.matias-api.com/docs/endpoints/email-branding -->
+
+# 💌 Marca Blanca de Correos
+
+:::info 🆕 Nuevo · ✅ Autenticación requerida
+Personaliza el logo, los colores y los textos de los correos que el API envía a los clientes finales en nombre de tus empresas. Disponible en todos los planes.
+:::
+
+:::warning Autenticación Requerida
+Incluir en todos los endpoints de esta sección el header: `Authorization: Bearer {token}`
+:::
+
+**¿Quién configura la marca?**
+
+- La **Casa de Software** (o la **cuenta directa**) configura la marca **con su propio token y sin `client_uuid`**. Todas sus sub-cuentas la heredan: configuras una vez y aplica a todos tus clientes.
+- Una **sub-cuenta** no puede definir su propia marca. Si la empresa resuelta (por el token o por `?client_uuid=`) es una sub-cuenta, `PUT`, `POST …/logo`, `DELETE …/logo` y `POST …/preview` responden HTTP 403:
+
+```json
+{
+  "success": false,
+  "message": "La personalización de correos la define la casa de software a la que pertenece esta cuenta."
+}
+```
+
+- Con `?client_uuid={{client_uuid}}` de una sub-cuenta solo puedes **consultar** (`GET`) la marca que esa sub-cuenta hereda.
+
+**Tipos de correo `{type}`** (en mayúsculas exactas):
+
+| Tipo | Correos a los que aplica |
+|---|---|
+| `INVOICE` | Correo de los documentos electrónicos (facturas, notas, documentos soporte…): el que sale con la emisión y el de envío o reenvío con [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid). |
+| `EVENT` | Correos de eventos RADIAN. |
+| `CUSTOM` | Correo libre de [`POST /documents/sendmail/to`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-to). |
+
+Cualquier otro valor responde HTTP 422 con `Tipo de correo inválido. Debe ser uno de: INVOICE, EVENT, CUSTOM.`
+
+:::caution 🆕 El tipo `CUSTOM` toma asunto, título y mensaje de la petición de envío
+En el correo de `POST /documents/sendmail/to`, el asunto es el campo `subject` de esa petición (por defecto `Titulo del correo`), el título es `title` y el cuerpo es `message`. De la marca `CUSTOM` solo se aplican al envío:
+
+- el logo;
+- `primary_color`, que solo cambia el color del título;
+- `footer_text`, que sustituye al pie de la plataforma;
+- `secondary_color`, que es el color de ese pie.
+
+`subject_template`, `greeting_text` y `body_text` de `CUSTOM` se guardan y se ven en la vista previa, pero **no se aplican al envío**.
+:::
+
+:::note Diseño de la plataforma por defecto
+Si un tipo de correo no tiene marca configurada, o la tiene con `is_active: false`, el correo sale con el diseño y el logo de la plataforma.
+
+🆕 Si la marca no se puede consultar al enviar, o su logo ya no está disponible, el correo se envía igual: con el diseño de la plataforma o, si el problema es el logo, con el logo de la plataforma. Un fallo al resolver la marca no bloquea el envío de la factura o del evento.
+:::
+
+---
+
+## 📋 Consultar la Configuración
+
+**GET /settings/email-branding — Configuración de los Tres Tipos de Correo**
+
+```http
+GET {{url}}/settings/email-branding?client_uuid={{client_uuid}}
+Authorization: Bearer {token}
+```
+
+Devuelve un elemento por tipo de correo con la configuración que **realmente se aplica** al enviar. Para una sub-cuenta, es la de su Casa de Software.
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `client_uuid` | query | No | UUID de la empresa a consultar (Casa de Software). |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "dataRecords": {
+    "data": [
+      {
+        "email_type": "INVOICE",
+        "configured": true,
+        "inherited": false,
+        "editable": true,
+        "is_active": true,
+        "logo_asset_id": 31,
+        "logo_url": "https://.../logo-marca.png",
+        "properties": {
+          "primary_color": "#0B5FFF",
+          "secondary_color": "#F2F6FF",
+          "border_color": "#D0D7E2"
+        },
+        "primary_color": "#0B5FFF",
+        "secondary_color": "#F2F6FF",
+        "border_color": "#D0D7E2",
+        "greeting_text": "<p>Hola {{recipient_name}},</p>",
+        "body_text": "<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b> por {{document_total}}.</p>",
+        "footer_text": "<p>{{issuer_trade_name}} · {{issuer_phone}} · {{issuer_website}}</p>",
+        "subject_template": null,
+        "allowed_variables": ["recipient_name", "recipient_tax_id", "recipient_email", "issuer_name", "document_number"],
+        "variables": [
+          {
+            "name": "recipient_name",
+            "description": "Nombre del cliente que recibe el documento",
+            "group": "Datos de quien recibe",
+            "example": "CLIENTE DE EJEMPLO S.A.S."
+          }
+        ],
+        "subject_editable": false,
+        "applied_on_send": true
+      },
+      {
+        "email_type": "EVENT",
+        "configured": false,
+        "inherited": false,
+        "editable": true,
+        "is_active": false,
+        "logo_asset_id": null,
+        "logo_url": "https://.../logo-plataforma.png",
+        "properties": null,
+        "primary_color": null,
+        "secondary_color": null,
+        "border_color": null,
+        "greeting_text": null,
+        "body_text": null,
+        "footer_text": null,
+        "subject_template": null,
+        "allowed_variables": ["recipient_name", "event_name", "document_number"],
+        "variables": [
+          {
+            "name": "event_name",
+            "description": "Nombre del evento RADIAN (Acuse de recibo, Aceptación...)",
+            "group": "Datos del evento",
+            "example": "ACUSE DE RECIBO"
+          }
+        ],
+        "subject_editable": false,
+        "applied_on_send": false
+      }
+    ],
+    "inherited_by": true
+  },
+  "success": true
+}
+```
+
+El ejemplo está recortado: `data` trae siempre los tres tipos, y `allowed_variables` y `variables`, la lista completa del tipo.
+
+| Campo | Descripción |
+|---|---|
+| `configured` | `true` si el tipo tiene una configuración guardada. |
+| `inherited` | `true` si la configuración es la de la Casa de Software (la empresa consultada es una sub-cuenta). |
+| `editable` | `true` si la empresa consultada puede modificarla (es lo contrario de `inherited`). |
+| `is_active` / `applied_on_send` | Si la marca se aplica al enviar. |
+| `logo_url` | Logo que se usa hoy. Siempre es una URL utilizable: si no hay marca activa o logo propio, es el de la plataforma. |
+| `properties` | Colores agrupados (`primary_color`, `secondary_color`, `border_color`), o `null`. Los mismos colores se repiten en la raíz por compatibilidad. |
+| `allowed_variables` | Nombres de las variables que admite el tipo. |
+| `variables` | Las mismas variables con descripción, grupo y un ejemplo. |
+| `subject_editable` | `true` solo en `CUSTOM`, el único tipo en el que se puede guardar `subject_template`. Ese asunto guardado no se aplica al envío (ver la [advertencia sobre `CUSTOM`](https://docs.matias-api.com/docs/endpoints/email-branding#email-branding)). |
+| `inherited_by` | `true` si la empresa consultada tiene sub-cuentas (Casa de Software), que heredan su marca. |
+
+---
+
+## ✏️ Guardar la Personalización
+
+**PUT /settings/email-branding/{type} — Guardar Colores y Textos**
+
+```http
+PUT {{url}}/settings/email-branding/{type}
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+:::warning Reemplazo completo
+Cada `PUT` **reemplaza** la configuración del tipo; no es un merge. Un texto o un color que no envíes se guarda vacío, e `is_active` vuelve a `true` si no lo envías. Envía siempre la configuración completa. El logo no se toca: se gestiona con sus propios endpoints.
+:::
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `type` | path | ✅ Sí | `INVOICE`, `EVENT` o `CUSTOM`. |
+
+**Body (JSON):**
+
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `properties` | object | No | Colores, con lista cerrada de claves: `primary_color`, `secondary_color`, `border_color`. Cada uno en formato `#RRGGBB` o `null`. |
+| `greeting_text` | string (HTML) | No | Saludo. Máximo 2000 caracteres. |
+| `body_text` | string (HTML) | No | Cuerpo del mensaje. Máximo 10000 caracteres. |
+| `footer_text` | string (HTML) | No | Pie del correo. Máximo 4000 caracteres. Si tiene contenido, **reemplaza por completo** el pie de la plataforma (ver «Qué desaparece al personalizar el pie», más abajo). |
+| `subject_template` | string | No | Máximo 255 caracteres. **Solo se admite en `CUSTOM`**: en facturas y eventos el asunto lo define el formato exigido por la DIAN. Se guarda como texto plano de una sola línea y se ve en la vista previa, pero **no se aplica al envío**: el asunto del correo `CUSTOM` es el `subject` de `POST /documents/sendmail/to`. |
+| `is_active` | boolean | No | Si la marca se aplica al enviar (default: `true`). |
+
+Los colores también se aceptan en la raíz del body (`primary_color`, …) por compatibilidad. Si vienen en ambos sitios, prevalece `properties`.
+
+Los máximos se cuentan sobre el texto que envías. Son holgados porque el saneado añade atributos a cada enlace (unos 51 caracteres por enlace).
+
+**cURL**
+
+```bash
+curl -X PUT "{{url}}/settings/email-branding/INVOICE" \
+  -H "Authorization: Bearer {token}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "properties": {
+      "primary_color": "#0B5FFF",
+      "secondary_color": "#F2F6FF",
+      "border_color": "#D0D7E2"
+    },
+    "greeting_text": "<p>Hola {{recipient_name}},</p>",
+    "body_text": "<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b> por {{document_total}}.</p><p><a href=\"{{document_dian_url}}\">Consultar en la DIAN</a></p>",
+    "footer_text": "<p>{{issuer_trade_name}} · {{issuer_phone}} · {{issuer_website}}</p>",
+    "is_active": true
+  }'
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.put(`${url}/settings/email-branding/INVOICE`, {
+  properties: {
+    primary_color: '#0B5FFF',
+    secondary_color: '#F2F6FF',
+    border_color: '#D0D7E2'
+  },
+  greeting_text: '<p>Hola {{recipient_name}},</p>',
+  body_text: '<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b> por {{document_total}}.</p>',
+  footer_text: '<p>{{issuer_trade_name}} · {{issuer_phone}} · {{issuer_website}}</p>',
+  is_active: true
+}, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->put("{$url}/settings/email-branding/INVOICE", [
+    'headers' => ['Authorization' => "Bearer {$token}"],
+    'json'    => [
+        'properties'    => [
+            'primary_color'   => '#0B5FFF',
+            'secondary_color' => '#F2F6FF',
+            'border_color'    => '#D0D7E2',
+        ],
+        'greeting_text' => '<p>Hola {{recipient_name}},</p>',
+        'body_text'     => '<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b> por {{document_total}}.</p>',
+        'footer_text'   => '<p>{{issuer_trade_name}} · {{issuer_phone}} · {{issuer_website}}</p>',
+        'is_active'     => true,
+    ],
+]);
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "message": "Personalización guardada.",
+  "dataRecord": {
+    "id": 12,
+    "company_id": 120,
+    "email_type": "INVOICE",
+    "logo_asset_id": 31,
+    "properties": {
+      "primary_color": "#0B5FFF",
+      "secondary_color": "#F2F6FF",
+      "border_color": "#D0D7E2"
+    },
+    "greeting_text": "<p>Hola {{recipient_name}},</p>",
+    "body_text": "<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b> por {{document_total}}.</p>",
+    "footer_text": "<p>{{issuer_trade_name}} · {{issuer_phone}} · {{issuer_website}}</p>",
+    "subject_template": null,
+    "is_active": true,
+    "created_at": "2026-10-21T13:00:00.000000Z",
+    "updated_at": "2026-10-21T13:00:00.000000Z"
+  },
+  "success": true
+}
+```
+
+Los textos se devuelven **ya saneados**, tal como saldrán en el correo.
+
+**❌ Errores de validación (HTTP 422)**
+
+Formato estándar de validación (`message` y `errors` por campo):
+
+```json
+{
+  "message": "El color principal debe tener el formato #RRGGBB.",
+  "errors": {
+    "properties.primary_color": ["El color principal debe tener el formato #RRGGBB."]
+  }
+}
+```
+
+| Campo | Mensaje |
+|---|---|
+| `properties` | `Ajustes no reconocidos: <claves>. Los admitidos son: primary_color, secondary_color, border_color.` |
+| `properties.primary_color` | `El color principal debe tener el formato #RRGGBB.` |
+| `properties.secondary_color` | `El color secundario debe tener el formato #RRGGBB.` |
+| `properties.border_color` | `El color del borde debe tener el formato #RRGGBB.` |
+| `subject_template` | `El asunto solo puede personalizarse en los correos de tipo CUSTOM. En facturas y eventos lo define el formato exigido por la DIAN.` |
+| Cualquier texto | `Estas variables no existen para un correo de tipo <TIPO>: <variables>. Puedes usar: <lista de variables con su descripción>` |
+
+**🎨 🆕 Dónde se aplica cada ajuste por tipo**
+
+No todos los ajustes tienen efecto en los tres tipos de correo:
+
+| Ajuste | `INVOICE` | `EVENT` | `CUSTOM` |
+|---|---|---|---|
+| Logo | ✅ | ✅ | ✅ |
+| `primary_color` | Título del documento, borde inferior del encabezado, fondo del recuadro del logo, saludo (`greeting_text`) y botón «Descargar documento del portal DIAN». | Solo el título (nombre del evento). | Solo el título. |
+| `border_color` | Borde del contenedor del correo. Si no se define, se mantiene el del diseño de la plataforma. | No se aplica. | No se aplica. |
+| `secondary_color` | Color del pie personalizado. | Color del pie personalizado. | Color del pie personalizado. |
+| `greeting_text` / `body_text` | Reemplazan **todo** el bloque por defecto (saludo, texto, «Documento Nº» y «Total»). | Reemplazan **por separado** el saludo y la frase por defecto. «Documento Nº» y «Total» se imprimen siempre. | No se aplican: el cuerpo es el `message` del envío. |
+| `footer_text` | ✅ Sustituye al pie de la plataforma. | ✅ Sustituye al pie de la plataforma. | ✅ Sustituye al pie de la plataforma. |
+| `subject_template` | No se admite. | No se admite. | Se guarda, pero no se aplica al envío. |
+
+- En `INVOICE`, si usas `greeting_text` o `body_text`, el correo deja de mostrar el número y el total por defecto. Inclúyelos tú con `{{document_number}}` y `{{document_total}}`.
+- En los tres tipos, `secondary_color` solo tiene efecto si hay `footer_text`.
+
+**🧾 🆕 Qué desaparece al personalizar el pie**
+
+Cuando `footer_text` tiene contenido, el pie de la plataforma desaparece entero en `INVOICE`, `EVENT` y `CUSTOM`. Son tres partes:
+
+1. El aviso para notificar acuse de recibo, aceptación o rechazo, con la dirección de correo de la empresa emisora.
+2. «Estimado cliente, este correo es generado automáticamente, por favor no responda a este mensaje».
+3. «Correo generado por: razón social», con enlace al sitio web de la empresa.
+
+Te recomendamos un pie equivalente con variables:
+
+```html
+<p>Para notificar acuse de recibo, aceptación o rechazo, escriba a {{issuer_email}}</p>
+<p>Este correo es automático, por favor no responda a este mensaje.</p>
+<p>Enviado por {{issuer_name}}</p>
+```
+
+El recuadro final con los datos de la empresa emisora (razón social y NIT, dirección, correo, teléfonos y su logo) no forma parte del pie: se mantiene siempre.
+
+**🧹 HTML admitido en los textos**
+
+Los textos llegan de un editor enriquecido y se **sanean antes de guardar**:
+
+- **Etiquetas que se conservan:** `p`, `br`, `b`, `strong`, `i`, `em`, `u`, `s`, `blockquote`, `h3`, `h4`, `ul`, `ol`, `li`, `a` (con `href`, `title` y `target`) y `span` (con `style`).
+- **Estilos en línea admitidos en `span`:** `color`, `font-weight`, `font-style`, `text-decoration` y `text-align`.
+- Todo lo demás (imágenes, tablas, scripts, iframes, otros estilos) se elimina.
+- 🆕 **Enlaces:** en `href` solo se admiten los esquemas `http`, `https` y `mailto`. Un `href` con `javascript:` o `data:` se elimina, igual que los atributos de evento (`onerror`, `onclick`…). Cada enlace sale con `target="_blank"` y `rel="nofollow noreferrer noopener"`.
+- 🆕 Las variables funcionan también dentro de `href`, por ejemplo `<a href="{{document_dian_url}}">`. Dentro de `href`, escríbelas sin espacios entre las llaves.
+- 🆕 El marcado mal cerrado se repara en lugar de rechazarse: `<p>Hola<b>negrita` se guarda como `<p>Hola<b>negrita</b></p>`.
+- 🆕 Un texto que queda sin contenido visible tras sanear (por ejemplo, solo `<script>…</script>`) se guarda como cadena vacía.
+- Los saltos de línea se conservan: los de un textarea se convierten en `<br />`.
+- `subject_template` se guarda siempre como texto plano de una sola línea.
+
+**🔤 Variables disponibles por tipo**
+
+Escribe las variables con doble llave, por ejemplo `{{recipient_name}}`. Al enviar, se reemplazan por los datos reales del documento. Usar una variable que no pertenece al tipo produce un error 422 al guardar.
+
+| Variable | Significado | `INVOICE` | `EVENT` | `CUSTOM` |
+|---|---|:-:|:-:|:-:|
+| `recipient_name` | Nombre del cliente que recibe el documento | ✅ | ✅ | ✅ |
+| `recipient_tax_id` | NIT o documento de identidad del cliente | ✅ | | |
+| `recipient_email` | Correo del cliente al que se envía | ✅ | | |
+| `issuer_name` | Razón social de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_trade_name` | Nombre comercial del emisor (o la razón social si no tiene) | ✅ | ✅ | ✅ |
+| `issuer_tax_id` | NIT de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_tax_id_dv` | Dígito de verificación del NIT del emisor | ✅ | ✅ | |
+| `issuer_address` | Dirección de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_phone` | Teléfono fijo de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_mobile` | Celular de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_email` | Correo de contacto de la empresa que emite | ✅ | ✅ | ✅ |
+| `issuer_website` | Sitio web de la empresa que emite | ✅ | ✅ | ✅ |
+| `document_type` | Tipo de documento (Factura electrónica de venta, Nota crédito…) | ✅ | | |
+| `document_number` | Número del documento | ✅ | ✅ | |
+| `document_total` | Valor total, ya formateado con símbolo y separadores | ✅ | ✅ | |
+| `document_dian_url` | Enlace para consultar el documento en el portal de la DIAN | ✅ | | |
+| `event_name` | Nombre del evento RADIAN (Acuse de recibo, Aceptación…) | | ✅ | |
+| `email_title` | Título indicado al enviar el correo personalizado | | | ✅ |
+
+`GET /settings/email-branding` devuelve esta misma lista por tipo, con un ejemplo de cada valor en `variables[].example`. El campo `group` toma los valores `Datos de quien recibe`, `Datos de quien emite`, `Datos del documento`, `Datos del evento` y `Datos del correo`.
+
+🆕 **Detalles de las variables:**
+
+- En el texto se admiten espacios dentro de las llaves: `{{ recipient_name }}` equivale a `{{recipient_name}}`. Dentro de `href`, no.
+- `document_total` llega ya formateado con el símbolo de la moneda, coma de miles y punto decimal (por ejemplo, `$ 1,290,000.00`). No hay que reformatearlo. El valor de ejemplo de la vista previa y de `variables[].example` (`$ 1.290.000,00`) es solo ilustrativo.
+- `document_dian_url` puede quedar vacía cuando el documento no tiene URL de consulta en la DIAN.
+
+---
+
+## 🖼️ Logo de la Marca
+
+**POST /settings/email-branding/{type}/logo — Subir Logo**
+
+```http
+POST {{url}}/settings/email-branding/{type}/logo
+Authorization: Bearer {token}
+Content-Type: multipart/form-data
+```
+
+Sube el logo que se muestra en los correos del tipo indicado.
+
+:::warning 🆕 Un solo logo de correo por empresa
+Cada empresa tiene **un solo logo de correo vigente**. Al subir un logo para un tipo se borra el logo anterior de la empresa, sea cual sea el tipo al que pertenecía. Los demás tipos que tenían logo propio quedan con `logo_asset_id: null` y vuelven al logo de la plataforma.
+
+Subir el mismo logo tres veces no sirve para usarlo en `INVOICE`, `EVENT` y `CUSTOM`: solo conserva su logo el último tipo al que se subió.
+:::
+
+Si el tipo aún no tiene configuración guardada, la API la crea activa. El `GET` muestra entonces `configured: true`, `is_active: true` y `applied_on_send: true`, sin colores ni textos, y el correo sale con el logo propio y el resto del diseño de la plataforma. Un `PUT` posterior reemplaza colores y textos y conserva el logo.
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `type` | path | ✅ Sí | `INVOICE`, `EVENT` o `CUSTOM`. |
+| `logo` | form-data (archivo) | ✅ Sí | Imagen PNG, JPEG o GIF de hasta **512 KB**. El formato se comprueba por el contenido real del archivo, no por su extensión. |
+
+**cURL**
+
+```bash
+curl -X POST "{{url}}/settings/email-branding/INVOICE/logo" \
+  -H "Authorization: Bearer {token}" \
+  -F "logo=@logo.png"
+```
+
+**JavaScript (Axios)**
+
+```js
+const form = new FormData();
+form.append('logo', fileInput.files[0]); // PNG, JPG o GIF, máx. 512 KB
+
+const response = await axios.post(`${url}/settings/email-branding/INVOICE/logo`, form, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+const logoUrl = response.data.dataRecord.logo_url;
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->post("{$url}/settings/email-branding/INVOICE/logo", [
+    'headers'   => ['Authorization' => "Bearer {$token}"],
+    'multipart' => [
+        ['name' => 'logo', 'contents' => fopen('logo.png', 'r'), 'filename' => 'logo.png'],
+    ],
+]);
+$logoUrl = json_decode($response->getBody())->dataRecord->logo_url;
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "message": "Logo actualizado.",
+  "dataRecord": {
+    "logo_asset_id": 31,
+    "logo_url": "https://.../logo-marca.png",
+    "email_type": "INVOICE"
+  },
+  "success": true
+}
+```
+
+`logo_asset_id`, `logo_url` y `email_type` corresponden al tipo al que se subió el logo.
+
+**❌ Errores (HTTP 422)**
+
+```json
+{
+  "success": false,
+  "message": "El logo supera el tamaño máximo de 512 KB."
+}
+```
+
+| Mensaje | Causa |
+|---|---|
+| `No se recibió ningún archivo en el campo "logo".` | Falta el campo `logo`. |
+| `El archivo del logo no se recibió correctamente.` | La carga del archivo falló. |
+| `El logo supera el tamaño máximo de 512 KB.` | El archivo pesa más de 512 KB. |
+| `Formato de logo no admitido (<tipo>). Use PNG, JPG o GIF.` | El contenido no es PNG, JPEG ni GIF. |
+| `El archivo no es una imagen válida.` | El archivo está dañado o no es una imagen. |
+
+**DELETE /settings/email-branding/{type}/logo — Quitar Logo**
+
+```http
+DELETE {{url}}/settings/email-branding/{type}/logo
+Authorization: Bearer {token}
+```
+
+Quita el logo propio del tipo indicado. Desde ese momento, los correos usan el logo de la plataforma. Colores y textos no cambian.
+
+**Parámetros:**
+
+| Nombre | Ubicación | Requerido | Descripción |
+|---|---|---|---|
+| `type` | path | ✅ Sí | `INVOICE`, `EVENT` o `CUSTOM`. |
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "message": "Logo retirado; se usará el de la plataforma.",
+  "logo_url": "https://.../logo-plataforma.png",
+  "success": true
+}
+```
+
+---
+
+## 👁️ Vista Previa
+
+**POST /settings/email-branding/{type}/preview — Previsualizar con Datos de Ejemplo**
+
+```http
+POST {{url}}/settings/email-branding/{type}/preview
+Authorization: Bearer {token}
+Content-Type: application/json
+```
+
+Muestra cómo quedarían los textos con datos de ejemplo, **sin guardar nada**. Aplica el mismo saneado que al guardar, así que ves exactamente lo que se enviaría.
+
+🆕 **La vista previa sanea, pero no valida:**
+
+- No rechaza variables desconocidas: quedan literales en `rendered`. El error 422 de variables solo lo da el `PUT`.
+- No comprueba longitudes ni colores.
+- En tipos distintos de `CUSTOM`, `subject_template` se ignora y `rendered.subject_template` es `null`.
+- Responde HTTP 403 si la empresa es una sub-cuenta y HTTP 422 si el tipo no es válido.
+- En `CUSTOM`, recuerda que `greeting_text`, `body_text` y `subject_template` no se aplican al envío real (ver la [advertencia sobre `CUSTOM`](https://docs.matias-api.com/docs/endpoints/email-branding#email-branding)).
+
+**Body (JSON, opcional):** `greeting_text`, `body_text`, `footer_text` y `subject_template` (este último solo en `CUSTOM`). Lo que no envíes se toma de la configuración activa guardada.
+
+```json
+{
+  "body_text": "<p>Adjuntamos su {{document_type}} número <b>{{document_number}}</b>.</p>"
+}
+```
+
+**✅ Respuesta Exitosa (HTTP 200)**
+
+```json
+{
+  "dataRecord": {
+    "email_type": "INVOICE",
+    "sample_data": {
+      "recipient_name": "CLIENTE DE EJEMPLO S.A.S.",
+      "recipient_tax_id": "901234567",
+      "recipient_email": "cliente@ejemplo.com",
+      "document_number": "SETP990000001"
+    },
+    "rendered": {
+      "greeting_text": "<p>Hola CLIENTE DE EJEMPLO S.A.S.,</p>",
+      "body_text": "<p>Adjuntamos su FACTURA ELECTRÓNICA DE VENTA número <b>SETP990000001</b>.</p>",
+      "footer_text": null,
+      "subject_template": null
+    },
+    "branding": {
+      "logo_url": "https://.../logo-marca.png",
+      "primary_color": "#0B5FFF",
+      "secondary_color": "#F2F6FF",
+      "border_color": "#D0D7E2",
+      "greeting_text": "<p>Hola {{recipient_name}},</p>",
+      "body_text": null,
+      "footer_text": null,
+      "subject_template": null,
+      "is_custom": true
+    }
+  },
+  "success": true
+}
+```
+
+| Campo | Descripción |
+|---|---|
+| `sample_data` | Valores de ejemplo de las variables del tipo (recortado en el ejemplo). |
+| `rendered` | Textos con las variables reemplazadas por los valores de ejemplo. |
+| `branding` | Marca activa guardada para el tipo (logo, colores y textos guardados, con las variables sin reemplazar). Si no hay marca activa, trae los valores de la plataforma con `is_custom: false`. |
 
 ---
 
@@ -1481,8 +2626,9 @@ El buzón (`GET /mailbox`, `GET /mailbox/{id}`, `GET /mailbox/address` y el rest
 El flujo estándar de eventos es secuencial. **Importar el documento es opcional:** si envías un evento con `POST /send/{trackId}` sobre un CUFE/CUDE que la empresa aún no tiene registrado, la API descarga el documento de la DIAN y lo registra en ese momento.
 
 ```
-[Importar CUFE (opcional)] → [030 Acuse de Recibo] → [032 Recibo del Bien] → [033 Aceptación Expresa]
-                                                    ↘ [031 Reclamo]
+[Importar CUFE (opcional)] → [030 Acuse de Recibo] → [032 Recibo del Bien] → [033 Aceptación Expresa (Adquiriente)]
+                                                                          ↘ [031 Reclamo (≤ 3 días hábiles)]
+                                                                          ↘ [034 Aceptación Tácita (> 3 días hábiles, Emisor)]
 ```
 
 :::caution Solo facturas de venta a crédito
@@ -1510,12 +2656,13 @@ Reglas:
 
 ### Tipos de Evento Soportados
 
-| Código | Nombre Oficial DIAN | Requiere `claim_code` |
-|--------|---------------------|-----------------------|
-| `030` | Acuse de Recibo de Factura Electrónica | No |
-| `031` | Reclamo de la Factura Electrónica de Venta | **Sí** |
-| `032` | Recibo del Bien y/o Prestación del Servicio | No |
-| `033` | Aceptación Expresa | No |
+| Código | Nombre Oficial DIAN | Emisor / Rol | Requiere `claim_code` |
+|--------|---------------------|--------------|-----------------------|
+| `030` | Acuse de Recibo de Factura Electrónica | Adquiriente | No |
+| `031` | Reclamo de la Factura Electrónica de Venta | Adquiriente | **Sí** |
+| `032` | Recibo del Bien y/o Prestación del Servicio | Adquiriente | No |
+| `033` | Aceptación Expresa | Adquiriente | No |
+| `034` | Aceptación Tácita (`POST /events/tacit-acceptance/{trackId}`) | **Facturador / Emisor** | No |
 
 ---
 
@@ -1547,6 +2694,7 @@ Permite importar múltiples documentos a RADIAN desde el archivo Excel `.xlsx`/`
 | Campo | Tipo | Requerido | Descripción |
 |-------|------|-----------|-------------|
 | `document_base64` | `string` | **Sí** | Archivo Excel (`.xlsx`/`.xls`) codificado en base64. Máximo **5 MB** decodificado. |
+| `expected_receiver_nit` | `string` (máx. 20) | No | NIT esperado del adquiriente (tolera dígito de verificación). Si no coincide con la empresa, responde `422 RECEIVER_NIT_MISMATCH`. |
 | `reception_person_uuid` | `string` (uuid) | No | Persona de recepción que firma los eventos **automáticos** de todo el lote. Sin él, se usa la persona por defecto. Ver [Persona elegida al importar](https://docs.matias-api.com/docs/endpoints/events-radian#persona-importacion). |
 | `reception_person` | `object` | No | Datos de quien firma, enviados en la misma solicitud (ver tabla abajo). Si se envía, se ignora `reception_person_uuid`. Se aplica a todo el lote. |
 
@@ -1666,6 +2814,8 @@ $response = $client->post("{$url}/events/import-excel", [
 | `422` | `El archivo decodificado no puede superar los 5MB.` | Archivo de más de 5 MB |
 | `422` | `El archivo debe ser de tipo Excel (.xlsx o .xls).` | El contenido no es un Excel |
 | `422` | `El campo document base64 no contiene un string base64 válido.` | `document_base64` no es base64 válido |
+| `422` | `RECEIVER_NIT_MISMATCH` | El `expected_receiver_nit` no corresponde al NIT de la empresa |
+| `429` | `RATE_LIMITED` | Límite `reception-heavy` (20 req/min por empresa). Respeta el header `Retry-After` |
 
 Los `422` de validación siguen el formato `{"message": "...", "errors": {"campo": ["..."]}}`.
 
@@ -1751,6 +2901,19 @@ Documento nuevo:
 | `422` | `No ha enviado un trackId.` / `El trackId debe tener al menos 10 caracteres.` / `El trackId no puede superar los 255 caracteres.` / `reception_person_uuid debe ser un UUID válido.` | Validación del body |
 
 Si al procesarlo el plan ya no incluye el módulo, el documento queda con `import_status` `FAILED` y el motivo del plan en `status_reason`. Una nota crédito/débito o un tipo no soportado queda `SKIPPED` con su motivo (no se borra).
+
+**POST /import-bulk-keys — Importar por Arreglo de CUFEs/CUDEs**
+
+Permite encolar directamente múltiples facturas mediante su listado de CUFEs/CUDEs (ideal para ERP, lector QR POS o conector DIAN con scope `reception-connector`). Sujeto al limitador `reception-heavy` (**20 req/min por empresa**, devuelve `429 RATE_LIMITED` con header `Retry-After`).
+
+**Body (JSON):**
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `document_keys` | `array<string>` | **Sí** | Arreglo de `1` a `5000` CUFEs/CUDEs. Se normalizan a minúsculas; las cadenas que no tengan 96 caracteres hexadecimales se omiten con `reason_code: "INVALID_DOCUMENT_KEY"` sin rechazar el lote. |
+| `expected_receiver_nit` | `string` (máx. 20) | No | NIT esperado del adquiriente (tolera DV). Responde `422 RECEIVER_NIT_MISMATCH` si no coincide con la empresa. |
+| `reception_person_uuid` | `string` (uuid) | No | Persona de recepción para eventos automáticos del lote. |
+| `reception_person` | `object` | No | Datos de quien firma (si se envía, ignora `reception_person_uuid`). |
 
 ---
 
@@ -2051,6 +3214,28 @@ Sin plan de pago vigente, la descarga responde `403` en **JSON**, aunque hayas p
 Si pides la descarga como `blob` o `arraybuffer`, lee el cuerpo del error como texto JSON para obtener el `error_code`. Por ejemplo, con Axios: `JSON.parse(new TextDecoder().decode(error.response.data))` con `arraybuffer`, o `JSON.parse(await error.response.data.text())` con `blob`.
 :::
 
+**POST /document-receptions/export-zip — Exportar ZIP de Recepciones**
+
+Exporta un archivo `.zip` con los XML/PDF de las recepciones filtradas (sujeto a `reception-heavy`: **20 req/min por empresa**, `429 RATE_LIMITED` con `Retry-After`).
+
+- **Hasta 100 documentos:** descarga síncrona directa del binario `.zip`.
+- **Más de 100 documentos:** procesamiento asíncrono (**HTTP `202`**) con estado consultable vía `GET /document-receptions/export-zip/{exportId}`:
+
+```json
+{
+  "success": true,
+  "async": true,
+  "export_id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "PENDING",
+  "documents": 240,
+  "message": "La selección tiene 240 documentos: el archivo ZIP se generará en segundo plano. Consulte su estado para obtener el enlace de descarga."
+}
+```
+
+**GET /document-receptions/export-zip/{exportId} — Estado de Exportación ZIP**
+
+Consulta el progreso de una exportación `.zip` asíncrona iniciada por la empresa. Cuando finaliza, devuelve el enlace prefirmado de descarga temporal (vigencia de **30 minutos**). Si la exportación no existe, expiró o pertenece a otra empresa responde **HTTP `404`**.
+
 **GET /status/{trackId} — Consultar Estado de Evento**
 
 **Path Params:**
@@ -2105,14 +3290,19 @@ Todos los eventos se envían al mismo endpoint. El tipo de evento se determina p
 | Parámetro | Ubicación | Tipo | Requerido | Descripción |
 |-----------|-----------|------|:---:|-------------|
 | `trackId` | Path | `string` | **Sí** | CUFE o CUDE del documento recibido |
-| `code` | Body | `string` | **Sí** | Código del evento RADIAN (`030`–`033`) |
+| `code` | Body | `string` | **Sí** | Código del evento RADIAN (`030`, `031`, `032`, `033`). Enviar `"034"` aquí responde `400`: usa [`POST /events/tacit-acceptance/{trackId}`](https://docs.matias-api.com/docs/endpoints/events-radian#evento-034-aceptacion-tacita). |
 | `notes` | Body | `string` | No | Descripción o nota del evento (máx. 200 caracteres) |
-| `claim_code` | Body | `string` | Solo `031` | ⚠️ **Solo evento `031`** — Código del motivo del reclamo |
+| `claim_code` | Body | `string` | Solo `031` | ⚠️ **Solo evento `031`** — Código del motivo del reclamo (se ignora en `030`, `032`, `033`) |
 | `reception_person_uuid` | Body | `string` (uuid) | No | Persona de recepción que firma el evento. Sin él, firma la persona por defecto. |
 
-:::info Reglas del envío individual
-* **Síncrono:** la respuesta llega después de transmitir a la DIAN. Es `200` también cuando la DIAN **rechaza** el evento: queda en `REJECTED` y `data` trae la respuesta de la DIAN. Cuando la DIAN lo acepta, `data` es `{"IsValid": "true"}`.
-* **Sin importación previa:** si la empresa no tiene recepción para ese CUFE/CUDE, la API descarga el documento de la DIAN y lo registra (`document_origin` = `IMPORTED`). Solo admite facturas y notas (tipos `01`, `91`, `92`); luego aplica la regla de crédito: contado o nota responden `400` con el motivo. Sin medio de pago en el XML se asume contado.
+:::info Reglas del envío individual (Anexo FEV v1.9)
+* **Secuencia obligatoria y calendario hábil colombiano (18 festivos oficiales, zona `America/Bogota`):**
+  - `032` exige `030` `ACCEPTED` (`LGC09`).
+  - `031` exige `030` + `032` `ACCEPTED` (`LGC03`), sin `033`/`034` (`LGC02`), `claim_code` obligatorio (`AAH10`) y estar dentro de **≤ 3 días hábiles** desde `032` (`DC24z`).
+  - `033` exige `030` (`LGC13`) + `032` (`LGC12`) `ACCEPTED`, sin `031` (`LGC04`) ni `034` (`LGC07`), y **≤ 3 días hábiles** desde `032` (`LGC06`/`DC24c`).
+  - `034` (Aceptación Tácita) corresponde al **emisor** después de **> 3 días hábiles** desde `032` y debe enviarse por [`POST /events/tacit-acceptance/{trackId}`](https://docs.matias-api.com/docs/endpoints/events-radian#evento-034-aceptacion-tacita).
+* **Evidencia completa en `data`:** responde `200` también cuando la DIAN rechaza el evento (`REJECTED`). El campo `data` conserva la respuesta completa de la DIAN (`XmlDocumentKey`, `StatusCode`, `StatusMessage`, `XmlBase64Bytes`, `ErrorMessage`) y agrega `ToleratedDuplicate: true` únicamente ante duplicados idempotentes (`LGC01`, `LGC20` o *Documento procesado anteriormente*). Rechazos como `DC24c` (extemporaneidad > 3 días hábiles) y `LGC62` (no es factura a crédito) quedan en `REJECTED` **sin cobrar consumo**.
+* **Sin importación previa:** si la empresa no tiene recepción para ese CUFE/CUDE, la API descarga el documento de la DIAN verificando el NIT del adquiriente (anti-IDOR) y admite tipos `01`–`04` y `91`–`92`; luego aplica la regla de crédito: contado o nota responden `400` con el motivo. Sin medio de pago en el XML se asume contado.
 * **Sin duplicados:** si el documento ya tiene un evento de ese tipo (en cualquier numeración), se reutiliza. Se reenvía un evento `PENDING`, `REJECTED`, `CANCELLED` o `UNKNOWN`; nunca uno `ACCEPTED`. 🆕 Si el evento reutilizado se creó con una numeración distinta de la vigente, al reenviarlo (aquí o con [`/send-bulk`](https://docs.matias-api.com/docs/endpoints/events-radian#envio-en-bloque)) pasa a la numeración activa de eventos y toma su siguiente número, así que cambia el número del evento en el detalle de la recepción. Si ya está en la numeración vigente, conserva su número.
 * **Sale también en modo manual.**
 * Si otro proceso (envío automático, envío en bloque u otra petición) está transmitiendo el mismo evento, responde `409`: no se envía en paralelo ni se cobra dos veces. Si ese envío falla, puedes reintentar.
@@ -2425,6 +3615,59 @@ $response = $client->post("{$url}/events/send/{$trackId}", [
     "success": true
 }
 ```
+
+---
+
+### Evento 034 — Aceptación Tácita (Emisor)
+
+**POST /events/tacit-acceptance/{trackId} — `034` Aceptación Tácita del Emisor 🆕**
+
+Permite al **emisor/facturador** emitir el evento **`034` (Aceptación Tácita)** conforme al Anexo Técnico DIAN FEV v1.9 (§6.5.5.7) sobre una factura electrónica emitida a crédito y validada ante la DIAN.
+
+**Precondiciones validadas ante la DIAN (`GetStatusEvent`):**
+1. La factura pertenece a la empresa, es a crédito (`PaymentMeans/ID = 2`) y está autorizada por la DIAN.
+2. Existen eventos `030` y `032`, sin `031` (`LGC04`), ni `033`/`034` previos (`LGC05`, `LGC01`/`LGC20`).
+3. Han transcurrido **estrictamente más de 3 días hábiles colombianos** desde el evento `032` (`LGC14`, `DC24e`).
+4. La API arma el `ApplicationResponse` con `SenderParty` = Emisor (`AAF01e`), `ReceiverParty` = **DIAN (`800197268-4`, `TaxScheme 01/IVA`)**, nota juramentada obligatoria (`AAD11a`, autogenerada si no se envía `notes`) y sin `IssuerParty/Person`.
+
+**Body (JSON — todos los campos son opcionales):**
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `goods_receipt_id` | `string` | No | Respaldo opcional del ID del evento `032` (se autodetecta desde la DIAN). |
+| `goods_receipt_cude` | `string` | No | Respaldo opcional del CUDE del evento `032` (se autodetecta desde la DIAN). |
+| `goods_receipt_date` | `string` (`date-time`) | No | Respaldo opcional de fecha del evento `032` (solo Sandbox). |
+| `mandate_name` | `string` | No | Razón social del mandatario (obligatorio si envías `mandate_dni`). |
+| `mandate_dni` | `string` | No | NIT/cédula del mandatario (obligatorio si envías `mandate_name`). |
+| `notes` | `string` | No | Nota juramentada personalizada (si se omite, se genera el literal oficial FEV v1.9 §6.5.5.7). |
+
+**cURL**
+
+```bash
+curl -X POST "{{url}}/events/tacit-acceptance/{{trackId}}" \
+  -H "Authorization: Bearer {token}" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**JavaScript (Axios)**
+
+```js
+const response = await axios.post(`${url}/events/tacit-acceptance/${trackId}`, {}, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+```
+
+**PHP (Guzzle)**
+
+```php
+$response = $client->post("{$url}/events/tacit-acceptance/{$trackId}", [
+    'headers' => ['Authorization' => "Bearer {$token}"],
+    'json'    => [],
+]);
+```
+
+**Respuestas:** `200` cuando la DIAN acepta (cobra 1 documento y devuelve `event_number`, `cude`, `zip_path`, `note`, `data`), `400` por precondición/regla DIAN (o falta de numeración de eventos/software FE), `403 RECEPTION_NOT_IN_PLAN`, `404` si la factura no existe para la empresa, `409` en envío paralelo y `422` si el payload o rechazo DIAN falla (sin cobrar consumo).
 
 ---
 
@@ -4594,182 +5837,6 @@ Una entrega falla si tu servidor responde con un código distinto de 2xx, o si h
 | 🔐 **Verifica firma** | Siempre valida el HMAC sobre el cuerpo crudo antes de procesar cualquier evento |
 | 🆔 **Idempotencia** | Guarda el `id` del sobre (igual a `X-Webhook-Id`); en un reintento llega el mismo `id` |
 | 📊 **Monitorea** | Revisa el historial de entregas y reintenta las fallidas con el endpoint de reintento |
-
----
-
-<!-- Fuente: https://docs.matias-api.com/docs/endpoints/public-dian -->
-
-# 🟢 Endpoints Públicos, Tablas DIAN y Funciones Auxiliares
-
-:::tip Sin autenticación — Acceso libre
-Estos endpoints obtienen tablas paramétricas DIAN, catálogos del sistema y funciones auxiliares de cálculo. **No requieren token** ni parámetro `client_uuid`.
-:::
-
-### Respuesta Estándar de Catálogos
-
-Todas las respuestas de consulta de catálogos siguen este patrón:
-
-```json
-{
-  "dataRecords": {
-    "data": [
-      { "id": 1, "code": "01", "name": "Factura de Venta" }
-    ]
-  },
-  "success": true
-}
-```
-
----
-
-## 📋 Tablas Referenciadas DIAN
-
-**¿Cuándo usar?** Para obtener códigos válidos antes de construir y enviar un documento electrónico.
-
-**📄 Documentos Electrónicos**
-
-| Endpoint | Uso | Ejemplo de Respuesta |
-|----------|-----|---------------------|
-| `GET /destination-environment` | Ambiente de Destino | Producción, Pruebas |
-| `GET /document-type` | Tipos de Documentos | `01`=Factura, `02`=Exportación, etc. |
-| `GET /payment-methods` | Métodos de Pago | Formas de pago válidas |
-| `GET /payment-means` | Medios de Pago | Efectivo, Tarjeta, etc. |
-| `GET /identity-documents` | Identidades | CC, NIT, Pasaporte, etc. |
-| `GET /organization-type` | Tipo de Organización | `1`=Persona Jurídica, `2`=Natural |
-| `GET /fiscal-regime` | Régimen Fiscal | Responsabilidades fiscales |
-| `GET /accounting-regime` | Régimen Contable | Códigos contables |
-| `GET /delivery-conditions` | INCOTERMS | Términos de entrega |
-| `GET /correction-notes` | Motivos de corrección | Notas crédito/débito |
-| `GET /discount-codes` | Códigos de descuento | Tipos de descuento |
-| `GET /operation-type` | Tipo de operación | Nacional, Exportación |
-| `GET /taxes` | Tributos e impuestos | IVA, ICA, INC, etc. |
-| `GET /quantity-units` | Unidades de cantidad | Kg, Lt, Pz, etc. |
-| `GET /type-item-identifications` | Identificación de Ítem | Estándar del contribuyente |
-| `GET /reference-price` | Unidad de referencia | Precios referenciales |
-| `GET /cities` | Ciudades | Parámetro opcional: `?code=` |
-| `GET /departments` | Departamentos | Departamentos de Colombia |
-| `GET /countries` | Países | Países |
-| `GET /currencies` | Monedas | Monedas |
-
-**🏥 Sector Salud**
-
-| Endpoint | Uso |
-|----------|-----|
-| `GET /health/user-type` | Tipo de usuario |
-| `GET /health/contracting` | Modalidad de contratación |
-| `GET /health/coverage` | Cobertura o plan de beneficios |
-
-**💼 Nómina Electrónica**
-
-| Endpoint | Uso |
-|----------|-----|
-| `GET /ep/adjustment-note-type` | Tipo de ajuste a la nota de ajuste |
-| `GET /ep/contract-type` | Tipo de contrato |
-| `GET /ep/disability-type` | Tipo de discapacidad |
-| `GET /ep/extra-hours` | Horas extras |
-| `GET /ep/payroll-period` | Periodicidad de la nómina |
-| `GET /ep/worker-type` | Tipo de trabajo |
-| `GET /ep/worker-subtype` | Subtipo de trabajo |
-
----
-
-## 🛠️ Funciones Auxiliares Públicas
-
-**GET /numbers-to-letters — Convertir Números a Letras**
-
-```http
-GET {{url}}/numbers-to-letters?number={number}&money={money}&money2={money2}
-GET {{url}}/numbersToLetters/{numero}
-```
-
-**Descripción:** Convierte una cifra numérica a su representación textual en letras (útil para la leyenda monetaria en representaciones gráficas de facturas).
-
-**Parámetros:**
-
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `number` / `numero` | query / path | ✅ Sí | Número o importe a convertir (ej. `58547125`). |
-| `money` | query | No | Denominación en singular (ej. `PESO`, `DÓLAR`). |
-| `money2` | query | No | Denominación de fracción (ej. `CENTAVO`). |
-
-**cURL**
-
-```bash
-curl "{{url}}/numbers-to-letters?number=58547125&money=PESO&money2=CENTAVO"
-```
-
-**JavaScript (Axios)**
-
-```js
-const response = await axios.get(`${url}/numbers-to-letters`, {
-  params: { number: 58547125, money: 'PESO', money2: 'CENTAVO' }
-});
-const text = response.data.letters;
-```
-
-**PHP (Guzzle)**
-
-```php
-$response = $client->get("{$url}/numbers-to-letters", [
-    'query' => ['number' => 58547125, 'money' => 'PESO', 'money2' => 'CENTAVO'],
-]);
-```
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json
-{
-  "letters": "CINCUENTA Y OCHO MILLONES QUINIENTOS CUARENTA Y SIETE MIL CIENTO VEINTICINCO PESOS M/CTE",
-  "success": true
-}
-```
-
-**GET /digit-verification — Calcular Dígito de Verificación (DV)**
-
-```http
-GET {{url}}/digit-verification?Number={Number}
-GET {{url}}/dv/{nit}
-```
-
-**Descripción:** Calcula el dígito de verificación oficial según el algoritmo módulo 11 de la DIAN.
-
-**Parámetros:**
-
-| Nombre | Ubicación | Requerido | Descripción |
-|---|---|---|---|
-| `Number` / `nit` | query / path | ✅ Sí | NIT sin dígito de verificación ni guiones (ej. `900123456`). |
-
-**cURL**
-
-```bash
-curl "{{url}}/digit-verification?Number=900123456"
-```
-
-**JavaScript (Axios)**
-
-```js
-const response = await axios.get(`${url}/digit-verification`, {
-  params: { Number: '900123456' }
-});
-const dv = response.data.digit; // 7
-```
-
-**PHP (Guzzle)**
-
-```php
-$response = $client->get("{$url}/digit-verification", [
-    'query' => ['Number' => '900123456'],
-]);
-```
-
-**✅ Respuesta Exitosa (HTTP 200)**
-
-```json
-{
-  "digit": 7,
-  "nit": "900123456-7"
-}
-```
 
 ---
 

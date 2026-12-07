@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 sidebar_label: ⚡ Eventos RADIAN
-description: "Recepción de documentos y eventos RADIAN (030, 031, 032, 033): importación, envío individual y en bloque, buzón de recepción y personas de recepción."
+description: "Recepción de documentos y eventos RADIAN (030, 031, 032, 033 y 034 Aceptación Tácita): importación Excel/bulk-keys, exportación ZIP, envío individual y en bloque, buzón y personas de recepción."
 ---
 
 import Tabs from '@theme/Tabs';
@@ -56,8 +56,9 @@ El buzón (`GET /mailbox`, `GET /mailbox/{id}`, `GET /mailbox/address` y el rest
 El flujo estándar de eventos es secuencial. **Importar el documento es opcional:** si envías un evento con `POST /send/{trackId}` sobre un CUFE/CUDE que la empresa aún no tiene registrado, la API descarga el documento de la DIAN y lo registra en ese momento.
 
 ```
-[Importar CUFE (opcional)] → [030 Acuse de Recibo] → [032 Recibo del Bien] → [033 Aceptación Expresa]
-                                                    ↘ [031 Reclamo]
+[Importar CUFE (opcional)] → [030 Acuse de Recibo] → [032 Recibo del Bien] → [033 Aceptación Expresa (Adquiriente)]
+                                                                          ↘ [031 Reclamo (≤ 3 días hábiles)]
+                                                                          ↘ [034 Aceptación Tácita (> 3 días hábiles, Emisor)]
 ```
 
 :::caution Solo facturas de venta a crédito
@@ -85,12 +86,13 @@ Reglas:
 
 ### Tipos de Evento Soportados
 
-| Código | Nombre Oficial DIAN | Requiere `claim_code` |
-|--------|---------------------|-----------------------|
-| `030` | Acuse de Recibo de Factura Electrónica | No |
-| `031` | Reclamo de la Factura Electrónica de Venta | **Sí** |
-| `032` | Recibo del Bien y/o Prestación del Servicio | No |
-| `033` | Aceptación Expresa | No |
+| Código | Nombre Oficial DIAN | Emisor / Rol | Requiere `claim_code` |
+|--------|---------------------|--------------|-----------------------|
+| `030` | Acuse de Recibo de Factura Electrónica | Adquiriente | No |
+| `031` | Reclamo de la Factura Electrónica de Venta | Adquiriente | **Sí** |
+| `032` | Recibo del Bien y/o Prestación del Servicio | Adquiriente | No |
+| `033` | Aceptación Expresa | Adquiriente | No |
+| `034` | Aceptación Tácita (`POST /events/tacit-acceptance/{trackId}`) | **Facturador / Emisor** | No |
 
 ---
 
@@ -125,6 +127,7 @@ Permite importar múltiples documentos a RADIAN desde el archivo Excel `.xlsx`/`
 | Campo | Tipo | Requerido | Descripción |
 |-------|------|-----------|-------------|
 | `document_base64` | `string` | **Sí** | Archivo Excel (`.xlsx`/`.xls`) codificado en base64. Máximo **5 MB** decodificado. |
+| `expected_receiver_nit` | `string` (máx. 20) | No | NIT esperado del adquiriente (tolera dígito de verificación). Si no coincide con la empresa, responde `422 RECEIVER_NIT_MISMATCH`. |
 | `reception_person_uuid` | `string` (uuid) | No | Persona de recepción que firma los eventos **automáticos** de todo el lote. Sin él, se usa la persona por defecto. Ver [Persona elegida al importar](#persona-importacion). |
 | `reception_person` | `object` | No | Datos de quien firma, enviados en la misma solicitud (ver tabla abajo). Si se envía, se ignora `reception_person_uuid`. Se aplica a todo el lote. |
 
@@ -254,6 +257,8 @@ $response = $client->post("{$url}/events/import-excel", [
 | `422` | `El archivo decodificado no puede superar los 5MB.` | Archivo de más de 5 MB |
 | `422` | `El archivo debe ser de tipo Excel (.xlsx o .xls).` | El contenido no es un Excel |
 | `422` | `El campo document base64 no contiene un string base64 válido.` | `document_base64` no es base64 válido |
+| `422` | `RECEIVER_NIT_MISMATCH` | El `expected_receiver_nit` no corresponde al NIT de la empresa |
+| `429` | `RATE_LIMITED` | Límite `reception-heavy` (20 req/min por empresa). Respeta el header `Retry-After` |
 
 Los `422` de validación siguen el formato `{"message": "...", "errors": {"campo": ["..."]}}`.
 
@@ -356,6 +361,22 @@ Documento nuevo:
 Si al procesarlo el plan ya no incluye el módulo, el documento queda con `import_status` `FAILED` y el motivo del plan en `status_reason`. Una nota crédito/débito o un tipo no soportado queda `SKIPPED` con su motivo (no se borra).
 
 </details>
+
+</details>
+
+<details>
+<summary><span className="badge badge--success margin-right--sm">POST</span> <b>/import-bulk-keys</b> — Importar por Arreglo de CUFEs/CUDEs</summary>
+
+Permite encolar directamente múltiples facturas mediante su listado de CUFEs/CUDEs (ideal para ERP, lector QR POS o conector DIAN con scope `reception-connector`). Sujeto al limitador `reception-heavy` (**20 req/min por empresa**, devuelve `429 RATE_LIMITED` con header `Retry-After`).
+
+**Body (JSON):**
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `document_keys` | `array<string>` | **Sí** | Arreglo de `1` a `5000` CUFEs/CUDEs. Se normalizan a minúsculas; las cadenas que no tengan 96 caracteres hexadecimales se omiten con `reason_code: "INVALID_DOCUMENT_KEY"` sin rechazar el lote. |
+| `expected_receiver_nit` | `string` (máx. 20) | No | NIT esperado del adquiriente (tolera DV). Responde `422 RECEIVER_NIT_MISMATCH` si no coincide con la empresa. |
+| `reception_person_uuid` | `string` (uuid) | No | Persona de recepción para eventos automáticos del lote. |
+| `reception_person` | `object` | No | Datos de quien firma (si se envía, ignora `reception_person_uuid`). |
 
 </details>
 
@@ -704,6 +725,34 @@ Si pides la descarga como `blob` o `arraybuffer`, lee el cuerpo del error como t
 </details>
 
 <details>
+<summary><span className="badge badge--success margin-right--sm">POST</span> <b>/document-receptions/export-zip</b> — Exportar ZIP de Recepciones</summary>
+
+Exporta un archivo `.zip` con los XML/PDF de las recepciones filtradas (sujeto a `reception-heavy`: **20 req/min por empresa**, `429 RATE_LIMITED` con `Retry-After`).
+
+- **Hasta 100 documentos:** descarga síncrona directa del binario `.zip`.
+- **Más de 100 documentos:** procesamiento asíncrono (**HTTP `202`**) con estado consultable vía `GET /document-receptions/export-zip/{exportId}`:
+
+```json
+{
+  "success": true,
+  "async": true,
+  "export_id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "PENDING",
+  "documents": 240,
+  "message": "La selección tiene 240 documentos: el archivo ZIP se generará en segundo plano. Consulte su estado para obtener el enlace de descarga."
+}
+```
+
+</details>
+
+<details>
+<summary><span className="badge badge--info margin-right--sm">GET</span> <b>/document-receptions/export-zip/&#123;exportId&#125;</b> — Estado de Exportación ZIP</summary>
+
+Consulta el progreso de una exportación `.zip` asíncrona iniciada por la empresa. Cuando finaliza, devuelve el enlace prefirmado de descarga temporal (vigencia de **30 minutos**). Si la exportación no existe, expiró o pertenece a otra empresa responde **HTTP `404`**.
+
+</details>
+
+<details>
 <summary><span className="badge badge--info margin-right--sm">GET</span> <b>/status/&#123;trackId&#125;</b> — Consultar Estado de Evento</summary>
 
 **Path Params:**
@@ -771,14 +820,19 @@ Todos los eventos se envían al mismo endpoint. El tipo de evento se determina p
 | Parámetro | Ubicación | Tipo | Requerido | Descripción |
 |-----------|-----------|------|:---:|-------------|
 | `trackId` | Path | `string` | **Sí** | CUFE o CUDE del documento recibido |
-| `code` | Body | `string` | **Sí** | Código del evento RADIAN (`030`–`033`) |
+| `code` | Body | `string` | **Sí** | Código del evento RADIAN (`030`, `031`, `032`, `033`). Enviar `"034"` aquí responde `400`: usa [`POST /events/tacit-acceptance/{trackId}`](#evento-034-aceptacion-tacita). |
 | `notes` | Body | `string` | No | Descripción o nota del evento (máx. 200 caracteres) |
-| `claim_code` | Body | `string` | Solo `031` | ⚠️ **Solo evento `031`** — Código del motivo del reclamo |
+| `claim_code` | Body | `string` | Solo `031` | ⚠️ **Solo evento `031`** — Código del motivo del reclamo (se ignora en `030`, `032`, `033`) |
 | `reception_person_uuid` | Body | `string` (uuid) | No | Persona de recepción que firma el evento. Sin él, firma la persona por defecto. |
 
-:::info Reglas del envío individual
-* **Síncrono:** la respuesta llega después de transmitir a la DIAN. Es `200` también cuando la DIAN **rechaza** el evento: queda en `REJECTED` y `data` trae la respuesta de la DIAN. Cuando la DIAN lo acepta, `data` es `{"IsValid": "true"}`.
-* **Sin importación previa:** si la empresa no tiene recepción para ese CUFE/CUDE, la API descarga el documento de la DIAN y lo registra (`document_origin` = `IMPORTED`). Solo admite facturas y notas (tipos `01`, `91`, `92`); luego aplica la regla de crédito: contado o nota responden `400` con el motivo. Sin medio de pago en el XML se asume contado.
+:::info Reglas del envío individual (Anexo FEV v1.9)
+* **Secuencia obligatoria y calendario hábil colombiano (18 festivos oficiales, zona `America/Bogota`):**
+  - `032` exige `030` `ACCEPTED` (`LGC09`).
+  - `031` exige `030` + `032` `ACCEPTED` (`LGC03`), sin `033`/`034` (`LGC02`), `claim_code` obligatorio (`AAH10`) y estar dentro de **≤ 3 días hábiles** desde `032` (`DC24z`).
+  - `033` exige `030` (`LGC13`) + `032` (`LGC12`) `ACCEPTED`, sin `031` (`LGC04`) ni `034` (`LGC07`), y **≤ 3 días hábiles** desde `032` (`LGC06`/`DC24c`).
+  - `034` (Aceptación Tácita) corresponde al **emisor** después de **> 3 días hábiles** desde `032` y debe enviarse por [`POST /events/tacit-acceptance/{trackId}`](#evento-034-aceptacion-tacita).
+* **Evidencia completa en `data`:** responde `200` también cuando la DIAN rechaza el evento (`REJECTED`). El campo `data` conserva la respuesta completa de la DIAN (`XmlDocumentKey`, `StatusCode`, `StatusMessage`, `XmlBase64Bytes`, `ErrorMessage`) y agrega `ToleratedDuplicate: true` únicamente ante duplicados idempotentes (`LGC01`, `LGC20` o *Documento procesado anteriormente*). Rechazos como `DC24c` (extemporaneidad > 3 días hábiles) y `LGC62` (no es factura a crédito) quedan en `REJECTED` **sin cobrar consumo**.
+* **Sin importación previa:** si la empresa no tiene recepción para ese CUFE/CUDE, la API descarga el documento de la DIAN verificando el NIT del adquiriente (anti-IDOR) y admite tipos `01`–`04` y `91`–`92`; luego aplica la regla de crédito: contado o nota responden `400` con el motivo. Sin medio de pago en el XML se asume contado.
 * **Sin duplicados:** si el documento ya tiene un evento de ese tipo (en cualquier numeración), se reutiliza. Se reenvía un evento `PENDING`, `REJECTED`, `CANCELLED` o `UNKNOWN`; nunca uno `ACCEPTED`. 🆕 Si el evento reutilizado se creó con una numeración distinta de la vigente, al reenviarlo (aquí o con [`/send-bulk`](#envio-en-bloque)) pasa a la numeración activa de eventos y toma su siguiente número, así que cambia el número del evento en el detalle de la recepción. Si ya está en la numeración vigente, conserva su número.
 * **Sale también en modo manual.**
 * Si otro proceso (envío automático, envío en bloque u otra petición) está transmitiendo el mismo evento, responde `409`: no se envía en paralelo ni se cobra dos veces. Si ese envío falla, puedes reintentar.
@@ -1140,6 +1194,68 @@ $response = $client->post("{$url}/events/send/{$trackId}", [
 ```
 
 </details>
+
+</details>
+
+---
+
+### Evento 034 — Aceptación Tácita (Emisor) {#evento-034-aceptacion-tacita}
+
+<details open>
+<summary><span className="badge badge--success margin-right--sm">POST</span> <b>/events/tacit-acceptance/&#123;trackId&#125;</b> — <code>034</code> Aceptación Tácita del Emisor 🆕</summary>
+
+Permite al **emisor/facturador** emitir el evento **`034` (Aceptación Tácita)** conforme al Anexo Técnico DIAN FEV v1.9 (§6.5.5.7) sobre una factura electrónica emitida a crédito y validada ante la DIAN.
+
+**Precondiciones validadas ante la DIAN (`GetStatusEvent`):**
+1. La factura pertenece a la empresa, es a crédito (`PaymentMeans/ID = 2`) y está autorizada por la DIAN.
+2. Existen eventos `030` y `032`, sin `031` (`LGC04`), ni `033`/`034` previos (`LGC05`, `LGC01`/`LGC20`).
+3. Han transcurrido **estrictamente más de 3 días hábiles colombianos** desde el evento `032` (`LGC14`, `DC24e`).
+4. La API arma el `ApplicationResponse` con `SenderParty` = Emisor (`AAF01e`), `ReceiverParty` = **DIAN (`800197268-4`, `TaxScheme 01/IVA`)**, nota juramentada obligatoria (`AAD11a`, autogenerada si no se envía `notes`) y sin `IssuerParty/Person`.
+
+**Body (JSON — todos los campos son opcionales):**
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `goods_receipt_id` | `string` | No | Respaldo opcional del ID del evento `032` (se autodetecta desde la DIAN). |
+| `goods_receipt_cude` | `string` | No | Respaldo opcional del CUDE del evento `032` (se autodetecta desde la DIAN). |
+| `goods_receipt_date` | `string` (`date-time`) | No | Respaldo opcional de fecha del evento `032` (solo Sandbox). |
+| `mandate_name` | `string` | No | Razón social del mandatario (obligatorio si envías `mandate_dni`). |
+| `mandate_dni` | `string` | No | NIT/cédula del mandatario (obligatorio si envías `mandate_name`). |
+| `notes` | `string` | No | Nota juramentada personalizada (si se omite, se genera el literal oficial FEV v1.9 §6.5.5.7). |
+
+<Tabs>
+<TabItem value="curl" label="cURL">
+
+```bash
+curl -X POST "{{url}}/events/tacit-acceptance/{{trackId}}" \
+  -H "Authorization: Bearer {token}" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+</TabItem>
+<TabItem value="js" label="JavaScript (Axios)">
+
+```js
+const response = await axios.post(`${url}/events/tacit-acceptance/${trackId}`, {}, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+```
+
+</TabItem>
+<TabItem value="php" label="PHP (Guzzle)">
+
+```php
+$response = $client->post("{$url}/events/tacit-acceptance/{$trackId}", [
+    'headers' => ['Authorization' => "Bearer {$token}"],
+    'json'    => [],
+]);
+```
+
+</TabItem>
+</Tabs>
+
+**Respuestas:** `200` cuando la DIAN acepta (cobra 1 documento y devuelve `event_number`, `cude`, `zip_path`, `note`, `data`), `400` por precondición/regla DIAN (o falta de numeración de eventos/software FE), `403 RECEPTION_NOT_IN_PLAN`, `404` si la factura no existe para la empresa, `409` en envío paralelo y `422` si el payload o rechazo DIAN falla (sin cobrar consumo).
 
 </details>
 

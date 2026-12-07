@@ -91,6 +91,10 @@ El body lleva una sola propiedad, `records`, cuyo valor es un **JSON serializado
 El archivo binario `.p12` o `.pfx` debe convertirse a **Base64** y enviarse en la propiedad `data` **con el prefijo Data URI** `data:application/x-pkcs12;base64,`. La API descarta todo lo que va hasta la primera coma: sin el prefijo, el Base64 llega recortado y el certificado no se puede leer.
 :::
 
+:::warning Validación del titular del certificado
+Tanto al cargar (`POST /certificate`) como al actualizar (`PUT /certificate/{id}`), el certificado `.p12`/`.pfx` **debe corresponder al NIT de la empresa** emisora. Si el titular del certificado pertenece a otro NIT, la API rechaza el archivo.
+:::
+
 <Tabs>
 <TabItem value="js" label="JavaScript / Node.js" default>
 

@@ -57,6 +57,11 @@ Content-Type: application/json
 - Documento Soporte **No Residente**.
 - Casos especiales: IVA + RTE IVA, con decimales.
 
+:::warning Reglas DIAN recientes en Documento Soporte (`DSAY13` y `DSAJ17b`)
+- **Retenciones (`tax_retentions`):** puedes enviar retenciones a nivel de documento o línea mediante [`tax_retentions`](/docs/billing-fields#tax_retentions) (o en `tax_totals` con deduplicación cruzada). Son informativas y no se restan de `payable_amount`. Por regla DIAN **`DSAY13`**, el Documento Soporte **solo admite ReteIVA (`tax_id: 5`) y ReteRenta (`tax_id: 6`)**; **no admite ReteICA (`tax_id: 7`)**.
+- **Proveedores no residentes (`DSAJ17b`):** usa `operation_type_id: 10` (`11` No Residente), informa el `country_id` del país extranjero desde [`GET /countries`](/docs/endpoints/public-dian) (249 países oficiales alineados con la DIAN), omite `city_id` y envía `customer.address` (obligatoria para `<cac:PhysicalLocation>` y `<cac:Country>`), `customer.city_name` y `customer.postal_code`.
+:::
+
 <Tabs>
 <TabItem value="curl" label="cURL">
 

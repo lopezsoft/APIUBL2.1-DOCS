@@ -573,7 +573,9 @@ Content-Type: application/json
 
 | Campo | Tipo | Requerido | Descripción |
 |---|---|---|---|
-| `software_id` | integer | ✅ Sí | ID del software DIAN registrado con el que se iniciará la habilitación. |
+| `software_id` | integer | ✅ Sí | ID del software DIAN en habilitación con `testsetid` configurado. |
+| `companyId` | string (UUID) | No | UUID de una sub-cuenta cliente propia (Casa de Software). |
+| `client_uuid` | string (UUID) | No | Alias de `companyId` para operar sobre una sub-cuenta cliente propia. |
 
 <details>
 <summary>✅ Respuesta Exitosa (HTTP 200)</summary>

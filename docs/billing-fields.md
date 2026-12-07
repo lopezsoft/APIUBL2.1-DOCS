@@ -640,33 +640,44 @@ Información de la sala de ventas o punto de exhibición. _Este campo es opciona
   }
 ```
 
-### `prepaid_payments` 🟢
+### `prepaid_payments` 🟢 {#prepaid_payments}
 
-Información de anticipos recibidos que se deben descontar del total a pagar del documento. _Este campo es opcional_ y debe ser un objeto.
+Información de anticipos o recaudos (copagos, cuotas moderadoras, pagos compartidos) que se descuentan del total a pagar del documento (`<cbc:PrepaidAmount>`). _Este campo es opcional_ y acepta tanto un **objeto único** como un **arreglo de 1 a 4 conceptos**.
 
-- #### Ejemplo
+- #### Ejemplo (Arreglo con `@schemeID` para Sector Salud)
 
 ```json
-"prepaid_payments": {
-    "id": "SFR3123856",
-    "paid_amount": "10.00",
-    "received_date": "2018-09-29",
-    "paid_date": "2018-09-29",
-    "instruction_id": "Prepago recibido"
+"prepaid_payments": [
+  {
+    "id": "1",
+    "scheme_id": "01",
+    "paid_amount": "8400.00",
+    "received_date": "2026-11-22",
+    "paid_date": "2026-11-22",
+    "instruction_id": "Copago recaudado"
   }
+]
 ```
+
+:::info Reglas DIAN / Sector Salud (`PrepaidAmount`, `FED061`, `FED104`, `FAU12`)
+- **`<cbc:PrepaidAmount>`:** el XML lo serializa con `p` minúscula y omite la etiqueta cuando el monto total es `0` / `"0.00"`.
+- **Unicidad y sumatoria:** cuando envías arreglo (`1..4`), cada `scheme_id` debe ser único por concepto (`FED061`), requerido en Sector Salud (`FED104`) y su suma debe coincidir con `legal_monetary_totals.pre_paid_amount` (`FAU12`).
+- **`paid_amount`:** formato decimal sin separador de miles (`xsd:decimal`).
+:::
 
 - #### Detalle de los campos
   - #### `id`
-    Identificador del anticipo o prepago. _Este campo es obligatorio_ y debe ser un string.
+    Identificador o consecutivo del anticipo/recaudo (p. ej. `"1"`..`"N"`). En arreglo se asigna automáticamente si se omite. Debe ser un string.
+  - #### `scheme_id`
+    Código de concepto de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo; catálogo `GET /health/collection-concepts`). Requerido en Sector Salud (`<cbc:ID schemeID="01">`).
   - #### `paid_amount`
-    Monto del anticipo pagado. _Este campo es obligatorio_ y debe ser un string con valor flotante de máximo dos decimales.
+    Monto del anticipo o recaudo pagado. _Obligatorio_; decimal sin separador de miles (`xsd:decimal`).
   - #### `received_date`
-    Fecha en que se recibió el anticipo. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
+    Fecha en que se recibió el anticipo (`YYYY-MM-DD`). _Obligatorio_.
   - #### `paid_date`
-    Fecha en que se realizó el pago del anticipo. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
+    Fecha en que se realizó el pago (`YYYY-MM-DD`). Opcional (`<cbc:PaidDate>` se omite si no se informa).
   - #### `instruction_id`
-    Descripción o instrucción del prepago. _Este campo es opcional_ y debe ser un string.
+    Descripción o instrucción del prepago (15 a 5000 caracteres según regla `FBD08`). Opcional (`<cbc:InstructionID>` se omite si no se informa).
 
 ### `payments` 🔴
 
@@ -961,16 +972,17 @@ Información específica y obligatoria para documentos electrónicos del **Secto
 
 | Campo | Tipo | Requerido | Descripción |
 |-------|:----:|:---------:|-------------|
-| `operation_type` | string | ✅ Sí | Tipo de operación del sector salud. Valores habituales: `"SS-CUFE"` (Factura electrónica con CUFE), `"SS-CUDE"` (Notas débito/crédito), `"SS-POS"`, `"SS-SinAporte"`. |
-| `provider_code` | string | ✅ Sí | Código asignado en el SGSSS al prestador en el Registro Especial de Prestadores de Servicios de Salud (**REPS** - tabla `IPSCodHabilitación`) o código asignado por MinSalud (tabla `IPSnoREPS`) para Proveedores de Tecnologías en Salud. |
+| `operation_type` | string | ✅ Sí (en FEV) | Tipo de operación del sector salud: `"SS-CUFE"`, `"SS-CUDE"`, `"SS-POS"`, `"SS-SNum"`, `"SS-Recaudo"`, `"SS-Reporte"`, `"SS-SinAporte"`. En Notas Crédito (`20`) y Notas Débito (`30`) es opcional porque rige `operation_type_id`. |
+| `provider_code` | string | ✅ Sí | Código del prestador en REPS (`IPSCodHabilitación`) o `IPSnoREPS`: **exactamente 10 dígitos numéricos** en el XML (sin los 2 dígitos de sede, que aplican solo en RIPS JSON). |
 | `payment_modality` | string | ✅ Sí | Código de la modalidad de pago pactada objeto de facturación (Catálogo `modalidadPago` de SISPRO). En facturas multiusuario, todos deben compartir la misma modalidad. |
 | `coverage` | string | ✅ Sí | Código de la entidad/fuente responsable de financiar la cobertura o plan de beneficios (Catálogo `coberturaPlan` de SISPRO). |
 | `contract_number` | string | ⚠️ Condicional | Número del contrato suscrito objeto de facturación. Si la entidad está obligada por la Ley 1966/2019, debe registrar el código **CUCON** expedido por la plataforma de contratación. En caso de no existir contrato, enviar vacío `""`. |
 | `policy_number` | string | ⚠️ Condicional | Número de la póliza de seguro. **Obligatorio** cuando se trate de atenciones cubiertas por póliza **SOAT** (cobertura `04`) o planes voluntarios de salud (pólizas de salud `12`). En los demás casos debe ir vacío `""`. |
 | `justification_without_contract` | string | ⚠️ Condicional | Código de justificación de atención cuando se factura sin contrato previo con el pagador (Catálogo `facturaSinContrato` de SISPRO). Obligatorio según causal específica (ej. urgencias, tutelas, portabilidad). Si hay contrato, enviar vacío `""`. |
 
-:::info Campos que el API exige
-Cuando envías `health`, el API exige `operation_type`, `provider_code`, `payment_modality`, `coverage` e `invoice_period` (con sus fechas y horas). `contract_number` y `policy_number` son opcionales para el API: si se omiten se informan vacíos (`""`). Si omites `contract_number` (o lo envías `null`), el API exige `justification_without_contract` y responde `422` sin él: `El campo health.justification_without_contract es requerido cuando no se envía health.contract_number`. Si hay contrato, envía `contract_number` y deja `justification_without_contract` vacío. Las columnas ⚠️ Condicional indican cuándo la normativa del sector salud exige el valor real.
+:::info Campos que el API exige y modo `SS-Recaudo`
+- Cuando envías `health`, el API exige `operation_type` (opcional en NC/ND), `provider_code` (10 dígitos en XML), `payment_modality` (`01`–`04` en `GET /health/contracting`), `coverage` (`01`–`17` en `GET /health/coverage`) e `invoice_period` (con sus fechas y horas). `contract_number` y `policy_number` son opcionales para el API: si se omiten se informan vacíos (`""`). Si omites `contract_number` (o lo envías `null`), el API exige `justification_without_contract` (`01`–`07`, `GET /health/invoice-without-contract-justifications`).
+- **`"health": { "operation_type": "SS-Recaudo" }`:** para facturar al usuario copagos o cuotas moderadoras, emite `<cbc:CustomizationID>SS-Recaudo</cbc:CustomizationID>` **sin** extensión XML de salud ni `InvoicePeriod`, y permite asociar el tercero mandante en `lines[].mandate` (DT2 v001 §7.b/§9.c, Concepto DIAN 012008/2026).
 :::
 
 ---
@@ -990,7 +1002,7 @@ Cuando envías `health`, el API exige `operation_type`, `provider_code`, `paymen
 
 | Código | Cobertura / Plan de Beneficios | Descripción y Base Normativa |
 |:---:|---|---|
-| `01` | **UPC Contributiva** | Plan de beneficios en salud financiado con UPC contributiva (Resolución 2765 de 2025). |
+| `01` | **Plan de beneficios en salud financiado con UPC** | Cobertura general financiada con UPC (Res. 0948/2026; ver `16`/`17` para desagregación Contributivo/Subsidiado). |
 | `02` | **Presupuesto Máximo** | Servicios y tecnologías no financiados con UPC y no excluidos de la financiación con recursos del SGSSS (Resolución 067 de 2025). |
 | `03` | **Prima EPS, no asegurados SOAT** | Víctimas de accidentes de tránsito ocasionados por vehículos no asegurados por SOAT o no identificados (Art. 106 D.L. 2106/2019). |
 | `04` | **Cobertura póliza SOAT** | Servicios prestados a víctimas de accidentes con póliza SOAT vigente (Decreto 780 de 2016). Requiere `policy_number`. |
@@ -1005,7 +1017,8 @@ Cuando envías `health`, el API exige `operation_type`, `provider_code`, `paymen
 | `13` | **Régimen Especial o Excepción** | Servicios a regímenes de excepción: Fuerzas Militares, Policía, Magisterio, Ecopetrol, Universidades (Ley 647/2001). |
 | `14` | **Fondo Nacional PPL / INPEC** | Población privada de la libertad en custodia del INPEC (Ley 1709 de 2014 / Dec. 1069 de 2015). |
 | `15` | **Particular** | Servicios y tecnologías asumidos directamente por el paciente con recursos propios. |
-| `16` | **UPC Subsidiada** | Plan de beneficios en salud financiado con UPC subsidiada (Resolución 2765 de 2025). |
+| `16` | **Plan de beneficios con UPC Contributivo** | Cobertura financiada con UPC del Régimen Contributivo (Res. 0948/2026). |
+| `17` | **Plan de beneficios con UPC Subsidiado** | Cobertura financiada con UPC del Régimen Subsidiado (Res. 0948/2026). |
 
 ---
 
@@ -1041,7 +1054,7 @@ Para el API los cuatro montos son **opcionales** (aceptan `null`): si no se env�
 <details>
 <summary>📅 <strong>Periodo de Facturación (invoice_period)</strong></summary>
 
-Define el lapso temporal de la prestación de los servicios de salud (obligatorio para usuario único o facturación multiusuario / capitación):
+Define el lapso temporal de la prestación de los servicios de salud (obligatorio para usuario único o facturación multiusuario / capitación). En Notas Crédito (`91`, `CustomizationID=20`) y Notas Débito (`92`, `CustomizationID=30`) se serializa con zona horaria `-05:00` (`CND100`/`CND101`):
 
 | Campo | Tipo | Requerido | Formato | Descripción |
 |-------|:----:|:---------:|:-------:|-------------|
@@ -1089,9 +1102,9 @@ Información del cliente o proveedor. _Este campo es obligatorio_ para todos los
 | `type_organization_id` | int | Opcional | `2` | `1` = Persona Jurídica, `2` = Persona Natural |
 | `tax_regime_id` | int | Opcional | `2` | Régimen fiscal (código `49` = No responsable IVA). **Endpoint:** `{{url}}/accounting-regime` |
 | `tax_level_id` | int | Opcional | `5` | Responsabilidad tributaria (`R-99-PN` = No aplica). **Endpoint:** `{{url}}/fiscal-regime` |
-| `country_id` | int | Opcional | `45` | País del cliente (Colombia). **Endpoint:** `{{url}}/countries` |
-| `city_id` | int | Opcional | — | Ciudad del cliente. **Endpoint:** `{{url}}/cities` |
-| `address` | string | Opcional | `""` | Dirección del cliente |
+| `country_id` | int | Opcional | `45` | País del cliente (**249 países ISO 3166-1 alfa-2** alineados con la DIAN para evitar `DSAJ17b`). **Endpoint:** `{{url}}/countries` |
+| `city_id` | int | Opcional | — | Ciudad DANE en Colombia. Omitir si es proveedor/cliente no residente. **Endpoint:** `{{url}}/cities` |
+| `address` | string | Opcional / ⚠️ No residentes | `""` | Dirección del cliente (obligatoria para serializar `<cac:PhysicalLocation>` y `<cac:Country>` en proveedores no residentes). |
 | `postal_code` | string | Opcional | `"000000"` | Código postal del cliente |
 | `mobile` | string | Opcional | `""` | Teléfono o celular del cliente |
 | `city_name` | string | Opcional | — | **NEW** — Nombre de la ciudad. Solo para clientes/proveedores extranjeros |
@@ -1527,7 +1540,7 @@ Este campo es opcional y debe ser un arreglo de objetos.
 
 ### `lines->tax_totals`
 
-Grupo de campos para información relacionada con todos los impuestos de la línea. _Este campo es obligatorio_ solo cuando la línea tiene impuestos y debe ser un arreglo de objetos.
+Grupo de campos para información relacionada con todos los impuestos (y opcionalmente retenciones `05`/`06`/`07`) de la línea. _Este campo es obligatorio_ solo cuando la línea tiene impuestos y debe ser un arreglo de objetos. Para retenciones por línea también puedes usar el arreglo dedicado [`tax_retentions`](#tax_retentions) (con deduplicación cruzada si se envían en ambos arreglos).
 
 La estructura del objeto varía según el **tipo de tributo**: porcentual (ej. IVA) o **nominal/valor fijo por unidad** (ej. Código `18`, INC Bolsas - Código `22`, etc.).
 
@@ -1655,6 +1668,16 @@ La DIAN valida **matemáticamente** que `tax_amount = per_unit_amount × base_un
     - Cantidad de unidades físicas sujetas al impuesto. Obligatorio para impuestos nominales (**códigos 21, 22, 23, 24, 18** y similares).
     - Para INC Bolsas su valor es generalmente `1`; para otros nominales corresponde al total de unidades físicas del ítem (ej. `9.90` para código `18`).
     - Debe ser un número flotante.
+
+### `tax_retentions` 🟢 {#tax_retentions}
+
+Arreglo opcional de **retenciones aplicadas** (`cac:WithholdingTaxTotal`) tanto a nivel de **documento** (`tax_retentions[]`) como a nivel de **línea** (`lines[].tax_retentions[]`). Comparte la estructura de cada objeto en `tax_totals` (`tax_id`, `tax_amount`, `taxable_amount`, `percent`).
+
+- **Códigos permitidos:** `tax_id: 5` (ReteIVA `05`), `tax_id: 6` (ReteRenta/Retefuente `06`) y `tax_id: 7` (ReteICA `07`).
+- **Equivalencia y deduplicación cruzada:** también se aceptan retenciones enviadas dentro de `tax_totals` con esos mismos `tax_id`; si las informas en `tax_retentions` y en `tax_totals`, la API las deduplica para no duplicar `<cac:WithholdingTaxTotal>` en el XML.
+- **Carácter informativo:** las retenciones son informativas y **no** se descuentan de `legal_monetary_totals.payable_amount`.
+- **Validaciones:** requiere campos obligatorios cuando `tax_retentions` está presente (`required_with`) y valida `percent` en rango `0` a `100`.
+- **Advertencia Documento Soporte (`DSAY13`):** en `POST /ds/document` la DIAN **no admite ReteICA (`tax_id: 7`)** en el XML; envía únicamente ReteFuente (`6`) y ReteIVA (`5`).
 
 ### `additional_document_reference` 🟡 {#additional_document_reference-referencia-a-documento-adicional}
 

@@ -2,7 +2,7 @@
 
 > Endpoints de emisión FEV, Documento Equivalente POS, Notas Crédito/Débito, diccionario completo de campos UBL 2.1 y payloads JSON.
 
-- **Versión API:** v3.10.0
+- **Versión API:** v3.12.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/invoicing-pos-notes.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -46,6 +46,7 @@
 - [Factura Electrónica del Sector Salud](https://docs.matias-api.com/docs/jsons-billing/invoice-health-sector.md)
 - [Nota Crédito del Sector Salud](https://docs.matias-api.com/docs/jsons-billing/credit-note-health-sector.md)
 - [Factura Consorciados](https://docs.matias-api.com/docs/jsons-billing/shareholders-invoice.md)
+- [Factura con Redondeo (PayableRoundingAmount)](https://docs.matias-api.com/docs/jsons-billing/invoice-with-rounding.md)
 - [P.O.S Electrónico](https://docs.matias-api.com/docs/jsons-pos/pos.md)
 - [P.O.S consumidor final](https://docs.matias-api.com/docs/jsons-pos/pos-final-consumer.md)
 - [P.O.S con descuento](https://docs.matias-api.com/docs/jsons-pos/pos-with-discount.md)
@@ -107,7 +108,7 @@ Content-Type: application/json
 - Factura contingencia (03, 04)
 
 **Ejemplos de Casos Soportados:**
-- Factura Básica, Decimales, Ajustes.
+- Factura Básica, Decimales, [Ajustes por redondeo](https://docs.matias-api.com/docs/jsons-billing/invoice-with-rounding.md) (`payable_rounding_amount` / `rounding`).
 - Factura Sector Salud, Mandatos, Consorciados (`shareholders`), Compra y Venta de Divisas.
 - Factura con Propina, Obsequio (Regalos), Descuentos, Retenciones y Cargos.
 - Facturas en Moneda Extranjera (Euro, USD) y Exportación.
@@ -451,12 +452,12 @@ El documento de una respuesta con `warnings` ya tiene una respuesta de la DIAN. 
 
 ### Regla 90 — "Documento procesado anteriormente"
 
-Solo en producción. Si la DIAN rechaza el envío con la regla 90, la API consulta en la DIAN el documento autorizado antes de responder:
+Solo en producción. Si la DIAN rechaza el envío con la regla 90, la API consulta en la DIAN el documento autorizado (comparando también la cantidad de ítems y el detalle de cada línea UBL: cantidad, subtotal y código) antes de responder:
 
 | Resultado de la consulta | Respuesta |
 |---|---|
 | La DIAN tiene autorizado ese documento | HTTP `200` con el **documento autorizado** (`IsValid: "true"`) y el warning `ALREADY_AUTHORIZED_RECOVERED`. El `message` es: `La DIAN indicó que el documento {número} ya había sido procesado. Se recuperó el documento que la DIAN autorizó (CUFE/CUDE {clave}); no se generó uno nuevo.` |
-| La DIAN autorizó ese número con otro contenido | Rechazo (HTTP `200`, `IsValid: "false"`) con el warning `ALREADY_AUTHORIZED_OTHER_CONTENT`; su texto también va en `message`. |
+| La DIAN autorizó ese número con otro contenido | Rechazo (HTTP `200`, `IsValid: "false"`, o **HTTP `409`** con `code: "ALREADY_AUTHORIZED_OTHER_CONTENT"` si ya existía autorización previa registrada para ese número) sin sobrescribir el registro autorizado ni retransmitir; emite el warning `ALREADY_AUTHORIZED_OTHER_CONTENT` y su texto en `message`. |
 | La DIAN no confirma la clave | Rechazo (HTTP `200`, `IsValid: "false"`) con el warning `ALREADY_PROCESSED_NOT_CONFIRMED`; su texto también va en `message`. |
 | La consulta falla (red, DIAN no disponible) | El rechazo llega tal como lo devolvió la DIAN, sin warning. |
 
@@ -466,10 +467,11 @@ Solo en producción. Cuando reenvías un número cuyo intento anterior se transm
 
 | Estado en la DIAN del intento anterior | Respuesta |
 |---|---|
-| Autorizado con el mismo contenido (número, emisor, tipo, total, adquiriente y, en notas, la factura referenciada) | HTTP `200` con ese documento y el warning `ALREADY_AUTHORIZED_RECOVERED`: `El documento {número} ya estaba autorizado por la DIAN (CUFE/CUDE {clave}). Se devuelve ese documento y no se transmitió de nuevo.` |
+| Autorizado con el mismo contenido (número, emisor, tipo, total, adquiriente, cantidad y detalle de ítems UBL, y factura referenciada en notas) | HTTP `200` con ese documento y el warning `ALREADY_AUTHORIZED_RECOVERED`: `El documento {número} ya estaba autorizado por la DIAN (CUFE/CUDE {clave}). Se devuelve ese documento y no se transmitió de nuevo.` |
+| Autorizado con otro contenido (`MISMATCH`) | **HTTP `409 Conflict`** con `code: "ALREADY_AUTHORIZED_OTHER_CONTENT"`. La API consolida el documento autorizado original, **no** sobrescribe datos ni retransmite; debes emitir el nuevo pedido con el siguiente consecutivo. |
 | La DIAN aún lo está validando | HTTP `409` con `code: "DOCUMENT_IN_VALIDATION"`. No se transmite. |
 | No se pudo confirmar el estado | HTTP `503` con `code: "DIAN_STATUS_UNAVAILABLE"`. No se transmite. |
-| No autorizado, o autorizado con otro contenido | Se transmite normalmente. |
+| No autorizado | Se transmite normalmente. |
 
 La consulta no se hace si la DIAN ya había rechazado esa misma clave. En los casos `409` y `503` el número sigue reservado para ese documento: reintenta en unos minutos con el mismo número.
 
@@ -487,10 +489,11 @@ Por eso, el número de documentos válidos de un periodo puede ser mayor que el 
 | `400` | — | Se envió `send_to_queue: 1` (el envío a cola aún no está habilitado). | Omite el campo. Para procesamiento asíncrono usa [`POST /bulk/documents`](https://docs.matias-api.com/docs/endpoints/bulk-documents.md). |
 | `409` | `DOCUMENT_IN_TRANSMISSION` | Otra petición está transmitiendo a la DIAN el mismo documento (empresa, tipo y número). Si ese proceso se interrumpe, el número queda bloqueado como máximo 5 minutos. | Consulta el estado antes de enviarlo de nuevo. |
 | `409` | `DOCUMENT_IN_VALIDATION` | Solo producción. La DIAN aún valida un intento anterior de ese número. | Consulta el estado en unos minutos. |
+| `409` | `ALREADY_AUTHORIZED_OTHER_CONTENT` | Solo producción. Ese número ya fue autorizado por la DIAN con **otros ítems o montos**. La API protege el registro autorizado y no retransmite. | Consulta el documento autorizado o emite el nuevo pedido con otro número. |
 | `409` | — | El `uuid` que enviaste en el body ya pertenece a otro documento de la empresa. En `POST /auto-increment/...` un `uuid` ya registrado responde antes `400` (ver [UUID ya usado](https://docs.matias-api.com/docs/endpoints/autoincrement#uuid-ya-usado)). | Consulta ese documento o envía un `uuid` nuevo. |
 | `422` | — | Error de validación del JSON (formato estándar con `message` y `errors`). | Corrige el campo indicado. |
 | `503` | `DIAN_STATUS_UNAVAILABLE` | Solo producción. No se pudo confirmar en la DIAN el estado de un intento anterior de ese número. | Reintenta en unos minutos. |
-| `500` (normalmente) | `DOCUMENT_POSSIBLY_SENT` | Falló algo después de iniciar la transmisión (timeout, error al guardar): la DIAN pudo haber recibido el documento. El número se conserva. | Consulta el estado con el `uuid` del envío (`data.uuid`) antes de cualquier reintento. |
+| `500` (normalmente) | `DOCUMENT_POSSIBLY_SENT` | Falló algo después de iniciar la transmisión (timeout, error al guardar): la DIAN pudo haber recibido el documento. El número se conserva y la respuesta incluye `XmlDocumentKey` / `data.document_key`. | Consulta el estado con `data.uuid` o `data.document_key` antes de cualquier reintento. |
 
 Los errores `5xx` incluyen un campo `reference`: compártelo con soporte para ubicar el caso.
 
@@ -545,9 +548,12 @@ Los errores `5xx` incluyen un campo `reference`: compártelo con soporte para ub
   "message": "No se obtuvo una respuesta definitiva para el documento LZT836 y es posible que la DIAN lo haya recibido. No lo emita de nuevo: consulte su estado con el uuid del envío antes de cualquier reintento. Detalle: Error interno del servidor.",
   "reference": "3f2b6c1e-9a4d-4e7b-8c21-5d0f7a9e1b42",
   "code": "DOCUMENT_POSSIBLY_SENT",
+  "XmlDocumentKey": "ad20e8c21f35...",
   "data": {
     "uuid": "0b96bb6e-7dd0-11f0-ba9f-f02f74cac485",
-    "document_number": "LZT836"
+    "document_number": "LZT836",
+    "document_key": "ad20e8c21f35...",
+    "XmlDocumentKey": "ad20e8c21f35..."
   }
 }
 ```
@@ -649,6 +655,7 @@ Los valores en la columna **ID (API)** son los que debes usar en `type_document_
 | `order_reference`               |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 | `notes`                         |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 | `shareholders`                  |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
+| `rounding` / `payable_rounding_amount` |      🟢       |         🟢         |          🟢           |   🟢    |        🟢         |        🟢        |
 
 🔴 **Obligatorio**
 
@@ -918,10 +925,21 @@ Indicador reservado para enviar el documento a una cola de procesamiento asíncr
 
 ### `rounding` 🟢
 
-Valor de redondeo aplicado al total del documento (`cbc:PayableRoundingAmount`). _Este campo es opcional_ y debe ser un string con valor flotante. Se utiliza principalmente en **Nómina Electrónica** para ajustar centavos o decimales en el total pagable.
+Valor de redondeo aplicado al total del documento (`cbc:PayableRoundingAmount` en documentos UBL 2.1, o `<Redondeo>` en Nómina Electrónica). _Este campo es opcional_.
 
-:::info Uso principal
-Este campo aplica para documentos de **Nómina Electrónica** (`type_document_id: 13, 14`). En facturación electrónica estándar generalmente no se requiere.
+- **En documentos UBL 2.1** (Factura Electrónica, Exportación, Contingencia, Notas Crédito/Débito, Documento Soporte y POS): funciona como **alias opcional a nivel raíz** del campo recomendado `legal_monetary_totals.payable_rounding_amount` y se emite en `<cac:LegalMonetaryTotal>` (o `<cac:RequestedMonetaryTotal>` en Nota Débito) justo **antes** de `<cbc:PayableAmount>`.
+- **En Nómina Electrónica** (`type_document_id: 13, 14`): se mapea a la etiqueta `<Redondeo>`.
+
+:::info Precedencia, signos y formato (UBL 2.1)
+1. **Campos aceptados y precedencia determinista:**
+   1. `legal_monetary_totals.payable_rounding_amount` *(recomendado / canónico)*
+   2. `legal_monetary_totals.rounding` *(alias anidado)*
+   3. `rounding` *(alias en la raíz del JSON)*
+2. **Signo y formato:** Acepta `string` o `number` numérico con punto decimal (`.`). Admite valores **positivos y negativos** (ej. `"0.76"`, `"-0.24"`), siendo la única excepción permitida a la regla DIAN `VLR01`. Valores no numéricos (ej. `"0,76"`, `"abc"`) responden `HTTP 422`.
+3. **Omisión en cero:** Si se omite o su valor es `0` (`0`, `"0.00"`, `"-0.00"`), la etiqueta `<cbc:PayableRoundingAmount>` **no se emite** en el XML.
+4. **Reenvíos y PDF:** Se conserva automáticamente en `POST /documents/{uuid}/resend` y, cuando es distinto de cero, se muestra la fila condicional **`Ajuste por redondeo`** en las plantillas PDF estándar (incluido el PDF de recepción).
+
+📦 Ver payload completo: [Factura con Redondeo (PayableRoundingAmount)](https://docs.matias-api.com/docs/jsons-billing/invoice-with-rounding.md).
 :::
 
 ### `attachments`: **NEW**
@@ -1140,31 +1158,42 @@ Información de la sala de ventas o punto de exhibición. _Este campo es opciona
 
 ### `prepaid_payments` 🟢
 
-Información de anticipos recibidos que se deben descontar del total a pagar del documento. _Este campo es opcional_ y debe ser un objeto.
+Información de anticipos o recaudos (copagos, cuotas moderadoras, pagos compartidos) que se descuentan del total a pagar del documento (`<cbc:PrepaidAmount>`). _Este campo es opcional_ y acepta tanto un **objeto único** como un **arreglo de 1 a 4 conceptos**.
 
-- #### Ejemplo
+- #### Ejemplo (Arreglo con `@schemeID` para Sector Salud)
 
 ```json
-"prepaid_payments": {
-    "id": "SFR3123856",
-    "paid_amount": "10.00",
-    "received_date": "2018-09-29",
-    "paid_date": "2018-09-29",
-    "instruction_id": "Prepago recibido"
+"prepaid_payments": [
+  {
+    "id": "1",
+    "scheme_id": "01",
+    "paid_amount": "8400.00",
+    "received_date": "2026-11-22",
+    "paid_date": "2026-11-22",
+    "instruction_id": "Copago recaudado"
   }
+]
 ```
+
+:::info Reglas DIAN / Sector Salud (`PrepaidAmount`, `FED061`, `FED104`, `FAU12`)
+- **`<cbc:PrepaidAmount>`:** el XML lo serializa con `p` minúscula y omite la etiqueta cuando el monto total es `0` / `"0.00"`.
+- **Unicidad y sumatoria:** cuando envías arreglo (`1..4`), cada `scheme_id` debe ser único por concepto (`FED061`), requerido en Sector Salud (`FED104`) y su suma debe coincidir con `legal_monetary_totals.pre_paid_amount` (`FAU12`).
+- **`paid_amount`:** formato decimal sin separador de miles (`xsd:decimal`).
+:::
 
 - #### Detalle de los campos
   - #### `id`
-Identificador del anticipo o prepago. _Este campo es obligatorio_ y debe ser un string.
+Identificador o consecutivo del anticipo/recaudo (p. ej. `"1"`..`"N"`). En arreglo se asigna automáticamente si se omite. Debe ser un string.
+  - #### `scheme_id`
+Código de concepto de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo; catálogo `GET /health/collection-concepts`). Requerido en Sector Salud (`<cbc:ID schemeID="01">`).
   - #### `paid_amount`
-Monto del anticipo pagado. _Este campo es obligatorio_ y debe ser un string con valor flotante de máximo dos decimales.
+Monto del anticipo o recaudo pagado. _Obligatorio_; decimal sin separador de miles (`xsd:decimal`).
   - #### `received_date`
-Fecha en que se recibió el anticipo. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
+Fecha en que se recibió el anticipo (`YYYY-MM-DD`). _Obligatorio_.
   - #### `paid_date`
-Fecha en que se realizó el pago del anticipo. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
+Fecha en que se realizó el pago (`YYYY-MM-DD`). Opcional (`<cbc:PaidDate>` se omite si no se informa).
   - #### `instruction_id`
-Descripción o instrucción del prepago. _Este campo es opcional_ y debe ser un string.
+Descripción o instrucción del prepago (15 a 5000 caracteres según regla `FBD08`). Opcional (`<cbc:InstructionID>` se omite si no se informa).
 
 ### `payments` 🔴
 
@@ -1443,16 +1472,17 @@ Información específica y obligatoria para documentos electrónicos del **Secto
 
 | Campo | Tipo | Requerido | Descripción |
 |-------|:----:|:---------:|-------------|
-| `operation_type` | string | ✅ Sí | Tipo de operación del sector salud. Valores habituales: `"SS-CUFE"` (Factura electrónica con CUFE), `"SS-CUDE"` (Notas débito/crédito), `"SS-POS"`, `"SS-SinAporte"`. |
-| `provider_code` | string | ✅ Sí | Código asignado en el SGSSS al prestador en el Registro Especial de Prestadores de Servicios de Salud (**REPS** - tabla `IPSCodHabilitación`) o código asignado por MinSalud (tabla `IPSnoREPS`) para Proveedores de Tecnologías en Salud. |
+| `operation_type` | string | ✅ Sí (en FEV) | Tipo de operación del sector salud: `"SS-CUFE"`, `"SS-CUDE"`, `"SS-POS"`, `"SS-SNum"`, `"SS-Recaudo"`, `"SS-Reporte"`, `"SS-SinAporte"`. En Notas Crédito (`20`) y Notas Débito (`30`) es opcional porque rige `operation_type_id`. |
+| `provider_code` | string | ✅ Sí | Código del prestador en REPS (`IPSCodHabilitación`) o `IPSnoREPS`: **exactamente 10 dígitos numéricos** en el XML (sin los 2 dígitos de sede, que aplican solo en RIPS JSON). |
 | `payment_modality` | string | ✅ Sí | Código de la modalidad de pago pactada objeto de facturación (Catálogo `modalidadPago` de SISPRO). En facturas multiusuario, todos deben compartir la misma modalidad. |
 | `coverage` | string | ✅ Sí | Código de la entidad/fuente responsable de financiar la cobertura o plan de beneficios (Catálogo `coberturaPlan` de SISPRO). |
 | `contract_number` | string | ⚠️ Condicional | Número del contrato suscrito objeto de facturación. Si la entidad está obligada por la Ley 1966/2019, debe registrar el código **CUCON** expedido por la plataforma de contratación. En caso de no existir contrato, enviar vacío `""`. |
 | `policy_number` | string | ⚠️ Condicional | Número de la póliza de seguro. **Obligatorio** cuando se trate de atenciones cubiertas por póliza **SOAT** (cobertura `04`) o planes voluntarios de salud (pólizas de salud `12`). En los demás casos debe ir vacío `""`. |
 | `justification_without_contract` | string | ⚠️ Condicional | Código de justificación de atención cuando se factura sin contrato previo con el pagador (Catálogo `facturaSinContrato` de SISPRO). Obligatorio según causal específica (ej. urgencias, tutelas, portabilidad). Si hay contrato, enviar vacío `""`. |
 
-:::info Campos que el API exige
-Cuando envías `health`, el API exige `operation_type`, `provider_code`, `payment_modality`, `coverage` e `invoice_period` (con sus fechas y horas). `contract_number` y `policy_number` son opcionales para el API: si se omiten se informan vacíos (`""`). Si omites `contract_number` (o lo envías `null`), el API exige `justification_without_contract` y responde `422` sin él: `El campo health.justification_without_contract es requerido cuando no se envía health.contract_number`. Si hay contrato, envía `contract_number` y deja `justification_without_contract` vacío. Las columnas ⚠️ Condicional indican cuándo la normativa del sector salud exige el valor real.
+:::info Campos que el API exige y modo `SS-Recaudo`
+- Cuando envías `health`, el API exige `operation_type` (opcional en NC/ND), `provider_code` (10 dígitos en XML), `payment_modality` (`01`–`04` en `GET /health/contracting`), `coverage` (`01`–`17` en `GET /health/coverage`) e `invoice_period` (con sus fechas y horas). `contract_number` y `policy_number` son opcionales para el API: si se omiten se informan vacíos (`""`). Si omites `contract_number` (o lo envías `null`), el API exige `justification_without_contract` (`01`–`07`, `GET /health/invoice-without-contract-justifications`).
+- **`"health": { "operation_type": "SS-Recaudo" }`:** para facturar al usuario copagos o cuotas moderadoras, emite `<cbc:CustomizationID>SS-Recaudo</cbc:CustomizationID>` **sin** extensión XML de salud ni `InvoicePeriod`, y permite asociar el tercero mandante en `lines[].mandate` (DT2 v001 §7.b/§9.c, Concepto DIAN 012008/2026).
 :::
 
 ---
@@ -1472,7 +1502,7 @@ Cuando envías `health`, el API exige `operation_type`, `provider_code`, `paymen
 
 | Código | Cobertura / Plan de Beneficios | Descripción y Base Normativa |
 |:---:|---|---|
-| `01` | **UPC Contributiva** | Plan de beneficios en salud financiado con UPC contributiva (Resolución 2765 de 2025). |
+| `01` | **Plan de beneficios en salud financiado con UPC** | Cobertura general financiada con UPC (Res. 0948/2026; ver `16`/`17` para desagregación Contributivo/Subsidiado). |
 | `02` | **Presupuesto Máximo** | Servicios y tecnologías no financiados con UPC y no excluidos de la financiación con recursos del SGSSS (Resolución 067 de 2025). |
 | `03` | **Prima EPS, no asegurados SOAT** | Víctimas de accidentes de tránsito ocasionados por vehículos no asegurados por SOAT o no identificados (Art. 106 D.L. 2106/2019). |
 | `04` | **Cobertura póliza SOAT** | Servicios prestados a víctimas de accidentes con póliza SOAT vigente (Decreto 780 de 2016). Requiere `policy_number`. |
@@ -1487,7 +1517,8 @@ Cuando envías `health`, el API exige `operation_type`, `provider_code`, `paymen
 | `13` | **Régimen Especial o Excepción** | Servicios a regímenes de excepción: Fuerzas Militares, Policía, Magisterio, Ecopetrol, Universidades (Ley 647/2001). |
 | `14` | **Fondo Nacional PPL / INPEC** | Población privada de la libertad en custodia del INPEC (Ley 1709 de 2014 / Dec. 1069 de 2015). |
 | `15` | **Particular** | Servicios y tecnologías asumidos directamente por el paciente con recursos propios. |
-| `16` | **UPC Subsidiada** | Plan de beneficios en salud financiado con UPC subsidiada (Resolución 2765 de 2025). |
+| `16` | **Plan de beneficios con UPC Contributivo** | Cobertura financiada con UPC del Régimen Contributivo (Res. 0948/2026). |
+| `17` | **Plan de beneficios con UPC Subsidiado** | Cobertura financiada con UPC del Régimen Subsidiado (Res. 0948/2026). |
 
 ---
 
@@ -1517,7 +1548,7 @@ Para el API los cuatro montos son **opcionales** (aceptan `null`): si no se env�
 
 **📅 Periodo de Facturación (invoice_period)**
 
-Define el lapso temporal de la prestación de los servicios de salud (obligatorio para usuario único o facturación multiusuario / capitación):
+Define el lapso temporal de la prestación de los servicios de salud (obligatorio para usuario único o facturación multiusuario / capitación). En Notas Crédito (`91`, `CustomizationID=20`) y Notas Débito (`92`, `CustomizationID=30`) se serializa con zona horaria `-05:00` (`CND100`/`CND101`):
 
 | Campo | Tipo | Requerido | Formato | Descripción |
 |-------|:----:|:---------:|:-------:|-------------|
@@ -1559,9 +1590,9 @@ Información del cliente o proveedor. _Este campo es obligatorio_ para todos los
 | `type_organization_id` | int | Opcional | `2` | `1` = Persona Jurídica, `2` = Persona Natural |
 | `tax_regime_id` | int | Opcional | `2` | Régimen fiscal (código `49` = No responsable IVA). **Endpoint:** `{{url}}/accounting-regime` |
 | `tax_level_id` | int | Opcional | `5` | Responsabilidad tributaria (`R-99-PN` = No aplica). **Endpoint:** `{{url}}/fiscal-regime` |
-| `country_id` | int | Opcional | `45` | País del cliente (Colombia). **Endpoint:** `{{url}}/countries` |
-| `city_id` | int | Opcional | — | Ciudad del cliente. **Endpoint:** `{{url}}/cities` |
-| `address` | string | Opcional | `""` | Dirección del cliente |
+| `country_id` | int | Opcional | `45` | País del cliente (**249 países ISO 3166-1 alfa-2** alineados con la DIAN para evitar `DSAJ17b`). **Endpoint:** `{{url}}/countries` |
+| `city_id` | int | Opcional | — | Ciudad DANE en Colombia. Omitir si es proveedor/cliente no residente. **Endpoint:** `{{url}}/cities` |
+| `address` | string | Opcional / ⚠️ No residentes | `""` | Dirección del cliente (obligatoria para serializar `<cac:PhysicalLocation>` y `<cac:Country>` en proveedores no residentes). |
 | `postal_code` | string | Opcional | `"000000"` | Código postal del cliente |
 | `mobile` | string | Opcional | `""` | Teléfono o celular del cliente |
 | `city_name` | string | Opcional | — | **NEW** — Nombre de la ciudad. Solo para clientes/proveedores extranjeros |
@@ -1726,20 +1757,23 @@ Descuentos o cargos **a nivel de factura** que no afectan las bases gravables. L
 
 ### `legal_monetary_totals` 🔴
 
-Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, descuentos y el total a pagar. La DIAN valida que estos valores sean **matemáticamente consistentes** con las líneas y los impuestos. _Este campo es obligatorio_ y debe ser un objeto.
+Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, descuentos, ajuste por redondeo y el total a pagar. La DIAN valida que estos valores sean **matemáticamente consistentes** con las líneas y los impuestos. _Este campo es obligatorio_ y debe ser un objeto.
 
 **📦 Ejemplo JSON**
 
 ```json
 "legal_monetary_totals": {
-    "line_extension_amount": "50000",
-    "tax_exclusive_amount": "50000",
-    "tax_inclusive_amount": "59500",
+    "line_extension_amount": "202.00",
+    "tax_exclusive_amount": "202.00",
+    "tax_inclusive_amount": "226.24",
     "total_charges": 0,
     "total_allowance": 0,
-    "payable_amount": "59500"
+    "payable_rounding_amount": "0.76",
+    "payable_amount": "227.00"
   }
 ```
+
+> En el XML UBL 2.1, los nodos se emiten en orden estrictamente conforme a `MonetaryTotalType` (`PrepaidAmount` → `PayableRoundingAmount` → `PayableAmount`). Cuando `payable_rounding_amount` (o alias `rounding`) es `0` o se omite, `<cbc:PayableRoundingAmount>` no se genera en el XML.
 
 **🔴 Campos obligatorios**
 
@@ -1748,7 +1782,7 @@ Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, 
 | `line_extension_amount` | string | Suma de las líneas antes de impuestos **(Valor Bruto)** |
 | `tax_exclusive_amount` | string | Base imponible total. Si no hay impuestos = `"0"` |
 | `tax_inclusive_amount` | string | Valor Bruto + tributos de todas las líneas |
-| `payable_amount` | string | **Total a pagar:** ítems + tributos + cargos globales − descuentos globales |
+| `payable_amount` | string | **Total a pagar (regla DIAN FAU14):** ítems + tributos + cargos globales − descuentos globales ± ajuste por redondeo (`payable_rounding_amount`) |
 
 **🟢 Campos opcionales**
 
@@ -1759,6 +1793,8 @@ Totales monetarios del documento. Agrupa los valores brutos, impuestos, cargos, 
 | `allowance_total_amount` | string | — | Alternativa detallada a `total_allowance` |
 | `charge_total_amount` | string | — | Alternativa detallada a `total_charges` |
 | `pre_paid_amount` | string | — | Anticipos o prepagos que se descuentan del total |
+| `payable_rounding_amount` | string / number | `0` | Ajuste por redondeo (`cbc:PayableRoundingAmount`). **Campo recomendado.** Acepta valores positivos y negativos (excepción DIAN `VLR01`). Si es `0` se omite del XML. [Ver ejemplo](https://docs.matias-api.com/docs/jsons-billing/invoice-with-rounding.md) |
+| `rounding` | string / number | `0` | Alias opcional de `payable_rounding_amount` dentro de `legal_monetary_totals` (también aceptado en la raíz del JSON). |
 
 ### `lines` 🔴
 
@@ -1944,7 +1980,7 @@ Texto libre para informar de la razón del descuento. _Este campo es obligatorio
 
 ### `lines->tax_totals`
 
-Grupo de campos para información relacionada con todos los impuestos de la línea. _Este campo es obligatorio_ solo cuando la línea tiene impuestos y debe ser un arreglo de objetos.
+Grupo de campos para información relacionada con todos los impuestos (y opcionalmente retenciones `05`/`06`/`07`) de la línea. _Este campo es obligatorio_ solo cuando la línea tiene impuestos y debe ser un arreglo de objetos. Para retenciones por línea también puedes usar el arreglo dedicado [`tax_retentions`](https://docs.matias-api.com/docs/billing-fields#tax_retentions) (con deduplicación cruzada si se envían en ambos arreglos).
 
 La estructura del objeto varía según el **tipo de tributo**: porcentual (ej. IVA) o **nominal/valor fijo por unidad** (ej. Código `18`, INC Bolsas - Código `22`, etc.).
 
@@ -2072,6 +2108,16 @@ La DIAN valida **matemáticamente** que `tax_amount = per_unit_amount × base_un
     - Cantidad de unidades físicas sujetas al impuesto. Obligatorio para impuestos nominales (**códigos 21, 22, 23, 24, 18** y similares).
     - Para INC Bolsas su valor es generalmente `1`; para otros nominales corresponde al total de unidades físicas del ítem (ej. `9.90` para código `18`).
     - Debe ser un número flotante.
+
+### `tax_retentions` 🟢
+
+Arreglo opcional de **retenciones aplicadas** (`cac:WithholdingTaxTotal`) tanto a nivel de **documento** (`tax_retentions[]`) como a nivel de **línea** (`lines[].tax_retentions[]`). Comparte la estructura de cada objeto en `tax_totals` (`tax_id`, `tax_amount`, `taxable_amount`, `percent`).
+
+- **Códigos permitidos:** `tax_id: 5` (ReteIVA `05`), `tax_id: 6` (ReteRenta/Retefuente `06`) y `tax_id: 7` (ReteICA `07`).
+- **Equivalencia y deduplicación cruzada:** también se aceptan retenciones enviadas dentro de `tax_totals` con esos mismos `tax_id`; si las informas en `tax_retentions` y en `tax_totals`, la API las deduplica para no duplicar `<cac:WithholdingTaxTotal>` en el XML.
+- **Carácter informativo:** las retenciones son informativas y **no** se descuentan de `legal_monetary_totals.payable_amount`.
+- **Validaciones:** requiere campos obligatorios cuando `tax_retentions` está presente (`required_with`) y valida `percent` en rango `0` a `100`.
+- **Advertencia Documento Soporte (`DSAY13`):** en `POST /ds/document` la DIAN **no admite ReteICA (`tax_id: 7`)** en el XML; envía únicamente ReteFuente (`6`) y ReteIVA (`5`).
 
 ### `additional_document_reference` 🟡
 
@@ -2639,7 +2685,7 @@ Si el software está en el ambiente de **pruebas (habilitación)** de la DIAN, l
 | `code` | Cuándo aparece | ¿Reenviar? |
 |---|---|---|
 | `PDF_NOT_GENERATED` | El documento fue validado, pero no se pudo generar la representación gráfica. | ❌ No. Genera el PDF con `POST /documents/pdf/{trackId}?regenerate=1`. |
-| `EMAIL_NOT_SENT` | El documento fue validado, pero no se pudo enviar el correo (`send_email: 1`). | ❌ No. Reenvía el correo con `POST /documents/sendmail/{trackId}`. |
+| `EMAIL_NOT_SENT` | El documento fue validado, pero no se pudo enviar el correo (`send_email: 1`). | ❌ No. Reenvía el correo con [`POST /documents/sendmail/{trackId}`](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid). |
 | `ATTACHED_DOCUMENT_NOT_GENERATED` | El documento fue validado, pero no se pudo generar el AttachedDocument (ni enviar el correo, si se pidió). | ❌ No. |
 | `ATTACHMENTS_NOT_LINKED` | El documento fue procesado, pero no se pudieron vincular sus adjuntos. | ❌ No, si el documento es válido. |
 | `ALREADY_AUTHORIZED_RECOVERED` | La DIAN ya había autorizado ese número con el mismo contenido: se devuelve el documento autorizado y no se generó uno nuevo. | ❌ No: el documento es válido. |
@@ -7840,6 +7886,194 @@ Para más detalles, consulte la sección [Campos de todos los documentos electr�
 
 ---
 
+<!-- Fuente: https://docs.matias-api.com/docs/jsons-billing/invoice-with-rounding -->
+
+# Factura con Redondeo (PayableRoundingAmount)
+
+Ejemplo de documento electrónico UBL 2.1 (aplica para **Factura de Venta**, **Exportación**, **Contingencia**, **Notas Crédito/Débito**, **Documento Soporte** y **POS Electrónico**) que incluye un ajuste por redondeo mediante `payable_rounding_amount` (o su alias `rounding`).
+
+Emite el nodo `<cbc:PayableRoundingAmount currencyID="...">` dentro de `<cac:LegalMonetaryTotal>` (o `<cac:RequestedMonetaryTotal>` en Notas Débito) justo antes de `<cbc:PayableAmount>`, permitiendo cuadrar diferencias de decimales frente a la regla **FAU14** de la DIAN y conservándose automáticamente en los reenvíos (`POST /documents/{uuid}/resend`).
+
+## JSON de Ejemplo (Redondeo positivo +0.76)
+
+```json title="invoice-with-rounding.json"
+{
+    "resolution_number": "18764112492320",
+    "prefix": "LZT",
+    "notes": "Factura de ejemplo con ajuste por redondeo positivo (cbc:PayableRoundingAmount).",
+    "document_number": "6022",
+    "report_header": {
+        "uuid": "101413670038274164",
+        "vars": [
+            {
+                "filename": "sucursal",
+                "value": "Bodega Principal Cali"
+            },
+            {
+                "filename": "direccion",
+                "value": "Zona Franca Palmaseca Bodega 5"
+            },
+            {
+                "filename": "celular",
+                "value": "315 112 4411"
+            }
+        ]
+    },
+    "graphic_representation": 0,
+    "send_email": 1,
+    "operation_type_id": 1,
+    "type_document_id": 7,
+    "payments": [
+        {
+            "payment_method_id": 1,
+            "means_payment_id": 10,
+            "value_paid": "227.00"
+        }
+    ],
+    "order_reference": {
+        "reference_number": "4541212",
+        "reference_date": "2025-06-01"
+    },
+    "document_signature": {
+        "cashier": "Nombre del cajero(a)",
+        "cashier_title": "Firma Cajero(a)",
+        "seller": "Nombre del vendedor(a)",
+        "seller_title": "Firma del vendedor(a)"
+    },
+    "customer": {
+        "identity_document_id": "3",
+        "company_name": "LOPEZ GOMEZ LEWIS OSWALDO",
+        "dni": "1063279307",
+        "email": "lopezsoft.com@gmail.com"
+    },
+    "lines": [
+        {
+            "invoiced_quantity": "2",
+            "quantity_units_id": "1093",
+            "line_extension_amount": "101.00",
+            "free_of_charge_indicator": false,
+            "description": "TIJERA NECROPSIA AVES",
+            "code": "HMT83",
+            "type_item_identifications_id": "4",
+            "reference_price_id": "1",
+            "price_amount": "50.50",
+            "base_quantity": "1",
+            "um": "M",
+            "tax_totals": [
+                {
+                    "tax_id": "1",
+                    "tax_amount": "19.19",
+                    "taxable_amount": "101.00",
+                    "percent": 19
+                }
+            ]
+        },
+        {
+            "invoiced_quantity": "2",
+            "quantity_units_id": "1093",
+            "line_extension_amount": "101.00",
+            "free_of_charge_indicator": false,
+            "description": "TIJERA NECROPSIA AVES 2",
+            "code": "HMT84",
+            "type_item_identifications_id": "4",
+            "reference_price_id": "1",
+            "price_amount": "50.50",
+            "base_quantity": "1",
+            "um": "M",
+            "tax_totals": [
+                {
+                    "tax_id": "1",
+                    "tax_amount": "5.05",
+                    "taxable_amount": "101.00",
+                    "percent": 5
+                }
+            ]
+        }
+    ],
+    "legal_monetary_totals": {
+        "line_extension_amount": "202.00",
+        "tax_exclusive_amount": "202.00",
+        "tax_inclusive_amount": "226.24",
+        "payable_rounding_amount": "0.76",
+        "payable_amount": "227.00"
+    },
+    "tax_totals": [
+        {
+            "tax_id": "1",
+            "tax_amount": "19.19",
+            "taxable_amount": "101.00",
+            "percent": 19
+        },
+        {
+            "tax_id": "1",
+            "tax_amount": "5.05",
+            "taxable_amount": "101.00",
+            "percent": 5
+        }
+    ]
+}
+```
+
+## XML UBL 2.1 Generado (`<cac:LegalMonetaryTotal>`)
+
+```xml
+<cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="COP">202.00</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="COP">202.00</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="COP">226.24</cbc:TaxInclusiveAmount>
+    <cbc:PayableRoundingAmount currencyID="COP">0.76</cbc:PayableRoundingAmount>
+    <cbc:PayableAmount currencyID="COP">227.00</cbc:PayableAmount>
+</cac:LegalMonetaryTotal>
+```
+
+## Variantes de Prueba
+
+### 1. Redondeo negativo (`-0.24`, excepción DIAN `VLR01`)
+
+`cbc:PayableRoundingAmount` es la única etiqueta monetaria que admite valores negativos según el Anexo Técnico de la DIAN:
+
+```json
+"payments": [
+    {
+        "payment_method_id": 1,
+        "means_payment_id": 10,
+        "value_paid": "226.00"
+    }
+],
+"legal_monetary_totals": {
+    "line_extension_amount": "202.00",
+    "tax_exclusive_amount": "202.00",
+    "tax_inclusive_amount": "226.24",
+    "payable_rounding_amount": "-0.24",
+    "payable_amount": "226.00"
+}
+```
+
+Emite en el XML: `<cbc:PayableRoundingAmount currencyID="COP">-0.24</cbc:PayableRoundingAmount>`.
+
+### 2. Alias `rounding` (en raíz o dentro de `legal_monetary_totals`)
+
+Si tu integración envía `"rounding": "0.76"` en la raíz del JSON (o dentro de `legal_monetary_totals`) en lugar de `payable_rounding_amount`, también es aceptado. El orden de precedencia determinista es:
+
+1. `legal_monetary_totals.payable_rounding_amount` *(recomendado)*
+2. `legal_monetary_totals.rounding` *(alias anidado)*
+3. `rounding` *(alias en la raíz del JSON)*
+
+### 3. Valor cero (`"0.00"`)
+
+Si envías `"payable_rounding_amount": "0.00"` (con `"payable_amount": "226.24"`), o si omites el campo, la etiqueta `<cbc:PayableRoundingAmount>` **se omite** del XML.
+
+## Notas Importantes
+
+- **Posición XSD UBL 2.1 (`MonetaryTotalType`)**: `<cbc:PayableRoundingAmount>` se ubica después de `<cbc:PrepaidAmount>` (si existe) y justo antes de `<cbc:PayableAmount>`. En Notas Débito se incluye dentro de `<cac:RequestedMonetaryTotal>`.
+- **Valores permitidos (`HTTP 422`)**: Acepta `string` o `number` numérico con punto decimal (`.`), positivo o negativo. Valores no numéricos (por ejemplo `"0,76"` o texto) son rechazados con HTTP `422`.
+- **Representación gráfica PDF**: Al enviar `"graphic_representation": 1`, cuando el redondeo es distinto de cero las plantillas PDF estándar (y el PDF de recepción) muestran automáticamente la fila **`Ajuste por redondeo`** (`+ $ 0,76` o `- $ 0,24`).
+- **Reenvíos**: `POST /documents/{uuid}/resend` conserva `payable_rounding_amount` al reconstruir el documento.
+
+Para más detalles, consulta [Campos del Request — `rounding`](https://docs.matias-api.com/docs/billing-fields#rounding) y [`legal_monetary_totals`](https://docs.matias-api.com/docs/billing-fields#legal_monetary_totals).
+
+---
+
 <!-- Fuente: https://docs.matias-api.com/docs/jsons-pos/pos -->
 
 # P.O.S Electrónico
@@ -8814,7 +9048,7 @@ Con los datos de la respuesta puedes:
 
 ## Paso 7: Enviar Comprobante al Cliente
 
-Si configuraste `send_email: 1`, la API enviará automáticamente. Para enviar nuevamente, usa el CUFE de la factura (`XmlDocumentKey`) como `{trackId}` (ver [envío y reenvío de correos](https://docs.matias-api.com/docs/endpoints/queries-status#correos-adquirentes)):
+Si configuraste `send_email: 1`, la API enviará automáticamente. Para enviar nuevamente, usa el CUFE de la factura (`XmlDocumentKey`) como `{trackId}` (ver [envío y reenvío de correos](https://docs.matias-api.com/docs/endpoints/email-sending#sendmail-trackid)):
 
 ```bash
 curl -X POST "{{url}}/documents/sendmail/{trackId}" \

@@ -1,4 +1,4 @@
-# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.11.0)
+# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.12.0)
 
 Plataforma oficial de documentación técnica y Developer Hub para **MATIAS API v3.0.2 (Anexo Técnico DIAN 1.9 / UBL 2.1)**, optimizada para desarrolladores y agentes de Inteligencia Artificial (**Claude Code, Cursor, Antigravity, GitHub Copilot y Windsurf**).
 
@@ -18,6 +18,12 @@ npm run serve
 ```
 
 ---
+
+## ✨ Novedades v3.12.0
+
+- **Sincronización integral con API 3.6.0–3.6.4 (`/openapi.json` y guías):** Documento del evento RADIAN `034` (`POST /events/tacit-acceptance/{trackId}`), secuencia FEV v1.9, calendario hábil, `scopes: ["reception-connector"]`, `POST /events/import-bulk-keys`, `expected_receiver_nit`, `export-zip` asíncrono (`202`), Sector Salud Res. 0948/2026 (`GET /health/collection-concepts`, coberturas `01`–`17`, `prepaid_payments` `1..4`, `SS-Recaudo`, `<cbc:PrepaidAmount>`), `tax_retentions` (`DSAY13`), 249 países DIAN (`DSAJ17b`), nómina (`<Salud>`/`<FondoPension>` en `0.00`, `@Porcentaje` 2 decimales), `GET /acquirer` (`404`/`502`/`503`/`504`), `POST /document/run-test`, concurrencia (`DOCUMENT_POSSIBLY_SENT` con `XmlDocumentKey`, `409 ALREADY_AUTHORIZED_OTHER_CONTENT`) y matriz `403 NOT_AVAILABLE_IN_SANDBOX`.
+- **Portada, Novedades y Buscador `Ctrl+K`:** Contador actualizado a 22 módulos en Home, nuevos atajos curados (`RADIAN 034` y `tax_retentions`), rutas corregidas en `plugins/llms-txt/index.js` y nota de versión en `blog/` (Novedades).
+- **Artefactos AI & Build (`static/ai/*`, `llms.txt`):** Regeneración completa sincronizada a `v3.12.0` (`SKILL.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `copilot-instructions.md` y 6 packs modulares).
 
 ## ✨ Novedades v3.11.0
 

@@ -935,12 +935,20 @@
           }
         ]
       }
+    },
+    "/api/ubl2.1/events/tacit-acceptance/{trackId}": {
+      "post": {
+        "description": "Permite al emisor/facturador emitir el evento `034` (Aceptación Tácita) conforme a FEV v1.9 §6.5.5.7 sobre una factura electrónica de venta a crédito emitida y validada ante la DIAN. Consulta los eventos en la DIAN (`GetStatusEvent`), valida la existencia de `030` y `032`, la ausencia de reclamo (`031`) o aceptación previa (`033`/`034`) y que hayan transcurrido estrictamente más de 3 días hábiles colombianos desde el evento `032` (`LGC04`, `LGC05`, `LGC14`, `DC24e`). Genera y firma el `ApplicationResponse` con `SenderParty` = Emisor, `ReceiverParty` = DIAN (`800197268-4`, `TaxScheme 01/IVA`), nota juramentada obligatoria (`AAD11a`) y sin `IssuerParty/Person`."
+      }
     }
   },
   "components": {
     "schemas": {
       "InvoiceRequest": {
         "properties": {
+          "tax_retentions": {
+            "description": "Retenciones a nivel de documento (`cac:WithholdingTaxTotal`): `tax_id: 5` (ReteIVA `05`), `tax_id: 6` (ReteRenta/Retefuente `06`), `tax_id: 7` (ReteICA `07`). También se aceptan enviadas dentro de `tax_totals` con esos mismos `tax_id`. Son informativas y no se restan de `payable_amount` dentro de `legal_monetary_totals`. Advertencia DIAN: el Anexo Técnico del Documento Soporte (`POST /ds/document`) no admite ReteICA (`tax_id: 7`) en el XML (regla `DSAY13`); envíe únicamente ReteFuente (`6`) y ReteIVA (`5`)."
+          },
           "rounding": {
             "description": "Alias opcional a nivel raíz del campo payable_rounding_amount dentro de legal_monetary_totals (cbc:PayableRoundingAmount). Acepta valores numéricos positivos o negativos (excepción DIAN VLR01); si es 0 se omite del XML.",
             "type": "number",

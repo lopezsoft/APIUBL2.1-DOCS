@@ -2,7 +2,7 @@
 
 > Flujos OAuth2 y Personal Access Tokens (PAT), separación de cuentas Sandbox vs Producción, verificación de correo y Magic Values.
 
-- **Versión API:** v3.10.0
+- **Versión API:** v3.12.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/quickstart-auth-sandbox.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -30,7 +30,15 @@ Con Matias, los desarrolladores pueden integrar la funcionalidad de facturación
 
 ## 🛠️ Herramientas de Desarrollo
 
-Antes de leer la documentación completa, ten a mano las dos herramientas que más vas a usar durante tu integración:
+Antes de leer la documentación completa, ten a mano las tres herramientas que más vas a usar durante tu integración:
+
+### 🤖 AI Hub & Skills Oficiales
+
+Descarga `SKILL.md`, `AGENTS.md`, `.cursorrules` y paquetes de contexto modulares para integrar con **Antigravity, Claude Code, Cursor o Copilot**.
+
+[⚡ Descargar Skill & Kit IA](https://docs.matias-api.com/docs/ai-ready.md)
+
+Incluye instalador en 1 comando (cURL / PowerShell) y 6 packs modulares.
 
 ### 📮 Colección Postman
 
@@ -277,7 +285,7 @@ Para acceder y utilizar los servicios de la API, el primer paso es registrarse e
 | `email` | `string` | ✅ Sí | Correo electrónico válido y con dominio existente (máx. 255). Único | `"usuario@miempresa.com"` |
 | `password` | `string` | ✅ Sí | Contraseña (mínimo 8 caracteres) | `"MiPassword123!"` |
 | `password_confirmation` | `string` | ✅ Sí | Confirmación de la contraseña | `"MiPassword123!"` |
-| `dni` | `string` | ✅ Sí | NIT o documento, **solo dígitos** (sin dígito de verificación, puntos ni guiones), máx. 15. Único. El DV lo calcula la API | `"900123456"` |
+| `dni` | `string` | ✅ Sí | NIT o documento, **solo dígitos** (sin dígito de verificación, puntos ni guiones), máx. 15. Único. El DV lo calcula la API (rechaza NITs jurídicos de 10 dígitos `8xxxxxxxxD` / `9xxxxxxxxD` que incluyan el DV pegado) | `"900123456"` |
 
 **Campos opcionales** (si no se envían, se usa el valor por defecto):
 
@@ -1252,9 +1260,21 @@ El sandbox ofrece paridad funcional total con el entorno de producción para los
 | `/events/reception-people/mode` | `PUT` | Cambiar el modo de eventos de la empresa (`send_events`) |
 | `/events/reception-people/{uuid}` | `PUT` · `DELETE` | Actualizar o eliminar una persona de recepción |
 | `/events/reception-people/{uuid}/default` | `POST` | Marcar una persona de recepción como la de por defecto |
-| `/status/zip/{trackId}` | `POST` | Consultar estado ZIP de envío |
+| `/status/zip/{trackId}` | `POST` | ⚠️ **Bloqueado en Sandbox (`403 NOT_AVAILABLE_IN_SANDBOX`)**: consulta ZIP directo a DIAN solo aplica en Producción |
 | `/status/document/{trackId}` | `POST` | Consultar estado del documento |
 | `/documents/{uuid}/files` | `GET` | Obtener archivos asociados (PDF, XML, ApplicationResponse) |
+
+### 🚫 Endpoints no disponibles en Sandbox (HTTP 403)
+
+En Sandbox la empresa firma con el certificado de pruebas (`DummyCertificate`) y las consultas directas a los webservices SOAP de la DIAN responden **HTTP 403** con `error_code: "NOT_AVAILABLE_IN_SANDBOX"`, e incluyen `operation` y `how_to_proceed`:
+
+| Endpoint | Uso en Producción | Alternativa en Sandbox (`how_to_proceed`) |
+|---|---|---|
+| `GET /acquirer` | Consulta datos del adquiriente en DIAN | Envía los datos del cliente directamente dentro del objeto `customer` al emitir |
+| `GET /numbering-range` | Consulta rangos autorizados en DIAN | Registra tu resolución de pruebas mediante `POST /resolutions` |
+| `GET /exchange-emails` | Consulta correo de intercambio registrado en DIAN | Informa el correo del adquiriente directamente al emitir |
+| `POST /status/zip/{trackId}` | Consulta `GetStatusZip` en DIAN | El resultado llega de forma síncrona en `response` al emitir o consulta `GET /documents/{uuid}` |
+| `POST /status/document/test/{trackId}` | Consulta estado del documento en habilitación DIAN | El resultado llega de forma síncrona en `response` al emitir o consulta `GET /documents/{uuid}` |
 
 ### 🛠️ 3. Configuración, Catálogos y Utilidades
 
@@ -1283,7 +1303,7 @@ El sandbox ofrece paridad funcional total con el entorno de producción para los
 | **Firma Digital** | Certificado digital de firma emitido por entidad de certificación (ONAC) | Certificado digital de prueba (*Test Cert*) asignado automáticamente |
 | **Persistencia** | Datos persistidos en base de datos de producción | Aislamiento completo de base de datos |
 | **Autenticación** | JWT estándar | JWT estándar con credenciales de Sandbox |
-| **Endpoints Disponibles** | 20 módulos oficiales | **100% de paridad funcional** |
+| **Endpoints Disponibles** | 22 módulos oficiales | **100% de paridad funcional** (salvo consultas SOAP directas DIAN) |
 | **Tasa de Cambio (TRM)** | Consulta en tiempo real de la TRM oficial | Valores adaptables y controlables |
 
 ---
@@ -2334,6 +2354,13 @@ Accept: application/json
 | `name` | `string` | ✅ Sí | Nombre descriptivo (máx. 100). Solo letras sin tilde, números, espacios, guiones (`-`), guiones bajos (`_`) y puntos |
 | `description` | `string` | No | Descripción del uso del token (máx. 500) |
 | `expires_in_days` | `integer` | No | Días de vigencia, de 1 a 365. Por defecto, 90 |
+| `scopes` | `array<string>` | No | Permisos limitados del token. Valor admitido: `["reception-connector"]`. Si se omite, el token tiene acceso completo. |
+
+:::info Token restringido para Conector DIAN (`scopes: ["reception-connector"]`)
+Cuando envías `"scopes": ["reception-connector"]`:
+- El token queda limitado **exclusivamente** a `GET /events/mailbox/address`, `POST /events/import-excel` y `POST /events/import-bulk-keys`. Cualquier otra ruta responde **HTTP 403** con `reason_code: "TOKEN_SCOPE_FORBIDDEN"`.
+- Al crearlo, se **revocan automáticamente** los tokens anteriores del mismo usuario con el scope `reception-connector` (rotación segura).
+:::
 
 :::caution Límite diario
 Cada usuario puede crear hasta **10 tokens por día**. Al superarlo, la API responde **HTTP 429**.

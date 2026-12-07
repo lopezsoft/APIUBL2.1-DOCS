@@ -979,14 +979,19 @@ GET {{url}}/acquirer?identificationType=13&identificationNumber=1063279303&clien
 Authorization: Bearer {token}
 ```
 
-Retorna información asociada (como correos) de un Adquirente registrado previamente en las facturas.
+Retorna información asociada (como correos) de un Adquirente consultado directamente ante la DIAN (`GetAcquirer`). Requiere certificado digital activo de la empresa emisora.
+
+:::info Restricciones y entorno
+- **`identificationNumber`:** envía únicamente dígitos o caracteres alfanuméricos, **sin guiones ni dígito de verificación** (responde `422` si incluye `-`).
+- **Sandbox:** este endpoint responde `403 NOT_AVAILABLE_IN_SANDBOX` con `how_to_proceed` indicando enviar los datos directamente en `customer` al emitir.
+:::
 
 **Parámetros:**
 
 | Nombre | Ubicación | Requerido | Descripción |
 |---|---|---|---|
 | `identificationType` | query | ✅ Sí | Tipo de identificación (`13`=CC, `31`=NIT, etc.). |
-| `identificationNumber` | query | ✅ Sí | Número de documento del adquirente. |
+| `identificationNumber` | query | ✅ Sí | Número de documento del adquirente (alfanumérico, sin guiones ni DV). |
 | `client_uuid` | query | No | UUID del cliente (Multi-Tenant). |
 
 <details>
@@ -1014,6 +1019,20 @@ Retorna información asociada (como correos) de un Adquirente registrado previam
 
 </details>
 
+<details>
+<summary>❌ Errores</summary>
+
+| HTTP | `error_code` | Causa |
+|:---:|---|---|
+| `403` | `NOT_AVAILABLE_IN_SANDBOX` | Consulta SOAP directa no disponible en Sandbox (requiere certificado real); incluye `how_to_proceed`. |
+| `404` | `ACQUIRER_NOT_FOUND` | Adquiriente o certificado digital no encontrado en la DIAN. |
+| `422` | — | Parámetros faltantes, inválidos o `identificationNumber` con guiones/dígitos de verificación. |
+| `502` | `DIAN_UPSTREAM_ERROR` | Error o respuesta inesperada del servicio SOAP `GetAcquirer` de la DIAN. |
+| `503` | `DIAN_UNAVAILABLE` | Servicio `GetAcquirer` de la DIAN temporalmente no disponible. |
+| `504` | `DIAN_TIMEOUT` | Tiempo de espera agotado al consultar a la DIAN. |
+
+</details>
+
 </details>
 
 <details>
@@ -1024,7 +1043,7 @@ GET {{url}}/exchange-emails?client_uuid={{client_uuid}}
 Authorization: Bearer {token}
 ```
 
-Obtiene la lista de correos registrados para recepción en la plataforma.
+Obtiene la lista de correos registrados para recepción en la plataforma (en Sandbox responde `403 NOT_AVAILABLE_IN_SANDBOX`).
 
 **Parámetros:**
 
@@ -1049,7 +1068,7 @@ Authorization: Bearer {token}
 Obtiene las resoluciones y rangos de numeración activos de facturación.
 
 :::tip Sincronización con la DIAN
-Agrega `?sync=1` para forzar la sincronización del rango de numeración con los servicios SOAP de la DIAN (`GetNumberingRange`).
+Agrega `?sync=1` para forzar la sincronización del rango de numeración con los servicios SOAP de la DIAN (`GetNumberingRange`). En Sandbox este endpoint responde `403 NOT_AVAILABLE_IN_SANDBOX` (usa `POST /resolutions` para crear numeraciones de prueba).
 :::
 
 **Parámetros:**

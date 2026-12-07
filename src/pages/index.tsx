@@ -45,7 +45,7 @@ const QUICK_SEARCH_CHIPS = [
 
 function HomepageHero() {
   const { siteConfig } = useDocusaurusContext();
-  const version = String(siteConfig.customFields?.version ?? '3.9.2');
+  const version = String(siteConfig.customFields?.version ?? '3.12.0');
 
   return (
     <header className={styles.hero}>
@@ -121,10 +121,10 @@ function HomepageHero() {
 /* ───── Stats Strip ───── */
 function StatsStrip() {
   const { siteConfig } = useDocusaurusContext();
-  const version = String(siteConfig.customFields?.version ?? '3.9.2');
+  const version = String(siteConfig.customFields?.version ?? '3.12.0');
 
   const stats = [
-    { value: '21', label: 'Módulos de Endpoints' },
+    { value: '22', label: 'Módulos de Endpoints' },
     { value: '6 Packs', label: 'Skills & Contexto IA' },
     { value: 'UBL 2.1', label: 'Normativa DIAN Vigente' },
     { value: `v${version}`, label: 'Versión Actual' },
@@ -253,7 +253,7 @@ const CAPABILITIES = [
   {
     Icon: FaBolt,
     label: 'Eventos RADIAN',
-    desc: 'Acuse de recibo (030), recibo del bien (032), aceptación (033) y rechazo (031)',
+    desc: 'Acuse de recibo (030), recibo del bien (032), aceptación (033), rechazo (031) y aceptación tácita (034)',
     endpointUrl: '/docs/endpoints/events-radian',
     jsonUrl: '/docs/endpoints/events-radian',
   },

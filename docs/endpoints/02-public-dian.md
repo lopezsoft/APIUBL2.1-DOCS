@@ -57,7 +57,7 @@ Todas las respuestas de consulta de catálogos siguen este patrón:
 | `GET /reference-price` | Unidad de referencia | Precios referenciales |
 | `GET /cities` | Ciudades | Parámetro opcional: `?code=` |
 | `GET /departments` | Departamentos | Departamentos de Colombia |
-| `GET /countries` | Países | Países |
+| `GET /countries` | Países | Catálogo de **249 países ISO 3166-1 alfa-2** del Anexo Técnico DIAN 1.9, con nombres oficiales en español alineados con la DIAN (previene el rechazo `DSAJ17b` en Documento Soporte a no residentes) |
 | `GET /currencies` | Monedas | Monedas |
 
 </details>
@@ -68,8 +68,9 @@ Todas las respuestas de consulta de catálogos siguen este patrón:
 | Endpoint | Uso |
 |----------|-----|
 | `GET /health/user-type` | Tipo de usuario |
-| `GET /health/contracting` | Modalidad de contratación |
-| `GET /health/coverage` | Cobertura o plan de beneficios |
+| `GET /health/contracting` | Modalidad de contratación vigente (`01` a `04`) |
+| `GET /health/coverage` | Cobertura o plan de beneficios (`01` a `17`, incluidas `16` UPC Contributivo y `17` UPC Subsidiado) |
+| `GET /health/collection-concepts` | Conceptos de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo [solo XML], `05` No aplica [solo RIPS JSON]) |
 
 </details>
 

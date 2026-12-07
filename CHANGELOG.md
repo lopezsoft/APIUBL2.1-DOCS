@@ -4,6 +4,24 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.0] - 2026-12-06
+
+### Añadido
+* **RADIAN FEV v1.9 y Evento `034` (`docs/endpoints/07-events-radian.md`, `static/openapi.json`):** documentación completa de `POST /events/tacit-acceptance/{trackId}`, secuencia estricta `030 → 032 → 031/033/034`, calendario hábil colombiano (18 festivos en `America/Bogota`), `POST /events/import-bulk-keys`, `expected_receiver_nit` (`422 RECEIVER_NIT_MISMATCH`), limitador `reception-heavy` (`429 RATE_LIMITED` con `Retry-After`) y exportación `.zip` asíncrona (`POST /events/document-receptions/export-zip` + `GET .../export-zip/{exportId}`).
+* **Sector Salud Res. 000948 de 2026 (`docs/endpoints/02-public-dian.md`, `docs/billing-fields.md`, `static/openapi.json`):** nuevo endpoint público `GET /health/collection-concepts`, actualización de coberturas `01`–`17` (corrigiendo `16` UPC Contributivo y agregando `17` UPC Subsidiado), `prepaid_payments` como objeto o arreglo `1..4` con `@schemeID` y `<cbc:PrepaidAmount>`, `provider_code` de 10 dígitos y modo `SS-Recaudo` sin extensión XML.
+* **Retenciones `tax_retentions` (`docs/billing-fields.md`, `docs/endpoints/04-support-documents.md`, `static/openapi.json`):** documentación de retenciones en cabecera y líneas (`tax_id: 5/6/7`, deduplicación cruzada con `tax_totals`, carácter informativo y restricción `DSAY13` de ReteICA en Documento Soporte).
+* **Token Conector DIAN (`docs/endpoints/01-intro-auth.md`):** parámetro `scopes: ["reception-connector"]` en `POST /tokens`, rotación automática y error `403 TOKEN_SCOPE_FORBIDDEN`.
+* **Bloqueos en Sandbox (`docs/sandbox/quickstart.md`, `docs/endpoints/06-queries-status.md`):** tabla de los 5 endpoints SOAP bloqueados con `403 NOT_AVAILABLE_IN_SANDBOX` (`operation` y `how_to_proceed`).
+* **Nota de versión en Novedades (`blog/`), atajos `Ctrl+K` (`src/theme/SearchBar/index.tsx`) y build AI Hub (`static/ai/*`, `llms.txt`):** entrada `blog/2026-12-06-Version-3-12-0-RADIAN-034-Salud-Retenciones-Redondeo.md`, atajos directos para `RADIAN 034` y `tax_retentions`, y regeneración de artefactos AI sincronizados a `v3.12.0`.
+
+### Modificado
+* **Catálogo de 249 países y terceros no residentes (`docs/endpoints/02-public-dian.md`, `docs/endpoints/04-support-documents.md`, `docs/billing-fields.md`):** alineación oficial ISO 3166-1 alfa-2 con la DIAN (`DSAJ17b`) y requisitos de `country_id`, `city_name` y `address`.
+* **`GET /acquirer`, concurrencia y nómina (`docs/endpoints/06-queries-status.md`, `docs/endpoints/03-invoices-pos.md`, `docs/use-cases/common-errors.md`, `docs/payroll/payroll-fields.md`):** códigos `404 ACQUIRER_NOT_FOUND` / `422` / `502` / `503` / `504` en `/acquirer`; `DOCUMENT_POSSIBLY_SENT` con `XmlDocumentKey`; `409 ALREADY_AUTHORIZED_OTHER_CONTENT` comparando ítems UBL sin sobrescribir BD; `<Salud>` y `<FondoPension>` obligatorios en `0.00` (`ZB01`, `NIE164`, `NIE166`) y `@Porcentaje` normalizado a 2 decimales (Ley 2466/2025).
+* **Validaciones de cuenta, software, resoluciones y certificados (`docs/intro.md`, `docs/endpoints/11-company.md`, `docs/endpoints/13-dian-resolutions.md`, `docs/endpoints/14-dian-software.md`, `docs/endpoints/15-digital-certificate.md`):** guardia anti NIT+DV concatenado, `date_up` válido hasta `23:59:59`, `companyId`/`client_uuid` en `POST /document/run-test` y validación de titular `.p12`/`.pfx` frente al NIT de la empresa.
+* **Portada y plugin `llms-txt` (`src/pages/index.tsx`, `plugins/llms-txt/index.js`):** actualización a `22` módulos, fallback `3.12.0`, inclusión de aceptación tácita `034` y corrección de rutas oficiales en `Endpoints Principales`.
+
+---
+
 ## [3.11.0] - 2026-12-06
 
 ### Añadido

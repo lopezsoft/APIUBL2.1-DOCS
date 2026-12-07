@@ -326,7 +326,7 @@ Accept: application/json
 3. **Exportaciones (\`type_document_id: 8\` o moneda extranjera):**
    - No deben incluir IVA (\`tax_totals: []\`) y requieren moneda distinta de COP (ej. \`currency_id: 272\` para USD) con su tasa de cambio si aplica.
 4. **Sector Salud (Resolución 000948 de 2026 — RIPS):**
-   - Usa el objeto \`health\` (\`operation_type\`, \`provider_code\`, \`payment_modality\`, \`coverage\`, \`users\`, etc.) dentro del payload de factura (\`POST /invoice\`) o nota crédito (\`POST /notes/credit\`).
+   - Usa el objeto \`health\` (\`operation_type\`, \`provider_code\` de 10 dígitos en XML, \`payment_modality\` \`01\`–\`04\`, \`coverage\` \`01\`–\`17\` con \`16\` UPC Contributivo y \`17\` UPC Subsidiado) y \`prepaid_payments\` (objeto o arreglo \`1..4\` con \`scheme_id\` desde \`GET /health/collection-concepts\`). El modo \`"operation_type": "SS-Recaudo"\` omite la extensión XML de salud e \`InvoicePeriod\`.
 
 ## Concurrencia, Idempotencia y Errores DIAN (Regla de Oro)
 
@@ -351,12 +351,13 @@ Accept: application/json
 | Login (obtener token) | \`POST /auth/login\` |
 | Crear Personal Access Token (PAT) | \`POST /tokens\` |
 | Emitir Factura Electrónica (FEV / Exportación / Contingencia / Salud) | \`POST /invoice\` |
-| Emitir Documento Equivalente POS | \`POST /pos\` |
+| Emitir Documento Equivalente POS | \`POST /invoice\` (\`type_document_id: 20\`) · \`POST /auto-increment/pos-documents\` |
 | Emitir Nota Crédito / Nota Débito | \`POST /notes/credit\` · \`POST /notes/debit\` |
 | Emitir Documento Soporte / Nota de Ajuste DS | \`POST /ds/document\` · \`POST /ds/adjustment-note\` |
-| Emitir Nómina Individual / Reemplazo / Eliminación | \`POST /payroll\` · \`POST /payroll/replace\` · \`POST /payroll/destroy\` |
-| Envío Masivo Asíncrono (API Bulk) | \`POST /documents/bulk\` · \`GET /documents/bulk/{batch_id}\` |
-| Eventos RADIAN (Acuse, Recibo, Aceptación, Rechazo) | \`POST /events/{event_code}\` · \`POST /events/ resend\` |
+| Emitir Nómina Individual / Reemplazo / Eliminación | \`POST /ep/payroll\` · \`POST /ep/payroll/replace\` · \`POST /ep/payroll/delete\` |
+| Envío Masivo Asíncrono (API Bulk) | \`POST /bulk/documents\` · \`GET /bulk/documents/{batchId}\` |
+| Eventos RADIAN (Acuse, Recibo, Aceptación, Rechazo, Tácita 034) | \`POST /events/send/{trackId}\` (\`030\`–\`033\`) · \`POST /events/send-bulk\` · \`POST /events/tacit-acceptance/{trackId}\` (\`034\`) |
+| Catálogos Salud y Países DIAN (249 ISO) | \`GET /health/collection-concepts\` · \`GET /health/coverage\` · \`GET /health/contracting\` · \`GET /countries\` |
 | Consultar estado de documento | \`GET /documents/{uuid}\` · \`GET /status?prefix={p}&number={n}\` · \`POST /status/document/{trackId}\` |
 | Descargar/Regenerar PDF o XML | \`POST /documents/pdf/{trackId}\` · \`POST /documents/xml/{trackId}\` |
 | Enviar/Reenviar correo electrónico | \`POST /documents/sendmail/to\` · \`POST /documents/sendmail/{trackId}\` |
@@ -471,7 +472,7 @@ Write-Host "   - Cursor Rule:       $CursorDir/matias-api.mdc"
 module.exports = function llmsTxtPlugin(context, options = {}) {
   const { siteConfig, siteDir } = context;
   const siteUrl = `${siteConfig.url.replace(/\/+$/, '')}${siteConfig.baseUrl.replace(/\/+$/, '')}`;
-  const version = (siteConfig.customFields && siteConfig.customFields.version) || '3.9.2';
+  const version = (siteConfig.customFields && siteConfig.customFields.version) || '3.12.0';
   const {
     sidebarId,
     title = siteConfig.title,

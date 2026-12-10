@@ -1,7 +1,7 @@
 {
   "name": "MATIAS API UBL 2.1 — AI & Developer Context Kit",
-  "version": "3.12.0",
-  "generatedAt": "2026-12-07T04:03:54.214Z",
+  "version": "3.12.1",
+  "generatedAt": "2026-12-10T04:36:05.474Z",
   "resources": {
     "llmsIndex": "https://docs.matias-api.com/llms.txt",
     "llmsFull": "https://docs.matias-api.com/llms-full.txt",

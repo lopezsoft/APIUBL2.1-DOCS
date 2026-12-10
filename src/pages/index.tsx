@@ -416,8 +416,8 @@ const SUPPORT_TABS: Array<{
         badge: 'Facturas de Exportación',
         question: '¿Qué reglas cambian al emitir una factura de exportación (tipo 02 / id 8)?',
         answer:
-          'Las facturas de exportación no pueden usar pesos colombianos (COP) ni incluir IVA. Usa la moneda extranjera (ej. currency_id: 272 para USD) y envía tax_totals: [].',
-        codeHint: '"type_document_id": 8, "currency_id": 272, "tax_totals": []',
+          'El XML fiscal se envía siempre en pesos colombianos (currency_id: 272, COP) con todos los importes en COP y sin IVA (omite tax_totals o déjalo vacío). La moneda extranjera destino (ej. 188 para USD) y la TRM (> 0) se reportan en payment_exchange_rate; desde API v3.7.5 base_rate es opcional porque el backend asigna exchange_rate automáticamente en SourceCurrencyBaseRate (regla DIAN FAR03).',
+        codeHint: '"type_document_id": 8, "currency_id": 272, "payment_exchange_rate": { "exchange_rate": "3699.10", "rate_date": "2026-12-09", "currency_id": 188 }',
         link: '/docs/use-cases/export-scenarios',
         linkLabel: 'Ver guía de exportación',
       },

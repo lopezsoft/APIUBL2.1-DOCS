@@ -4,6 +4,17 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.1] - 2026-12-09
+
+### Corregido
+* **Contrato de moneda `currency_id` y tasa de cambio `payment_exchange_rate` (`docs/billing-fields.md`, `docs/jsons-billing/`, `src/pages/index.tsx`, `plugins/llms-txt/index.js`):** aclarado que el XML fiscal bajo Anexo Técnico DIAN 1.9 debe enviarse en Peso Colombiano (`currency_id: 272`, `COP`) con todos los importes en `COP`, informando la divisa destino (`188` = `USD`, `213` = `EUR`) en `payment_exchange_rate.currency_id` habilitada en **Ajustes → Monedas**.
+* **Regla DIAN `FAR03` y campo `base_rate` (`docs/billing-fields.md`, `docs/jsons-billing/invoice-exportation.md`, `USD-invoice-exportation.md`, `USD-invoice.md`, `EURO-invoice.md`):** eliminada la instrucción errónea de omitir `base_rate` por obsoleto; documentado que `exchange_rate` debe ser mayor a `0` y que desde **API v3.7.5** el backend asigna automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` (aceptando `base_rate` igual a `exchange_rate` por compatibilidad).
+* **Guía de exportación y catálogos (`docs/use-cases/export-scenarios.md`, `docs/billing-fields.md`):** corregidos los IDs de moneda (`272` = `COP`, `188` = `USD`, `213` = `EUR`, `277` = `MXN`, `283` = `BRL`), los `identity_document_id` de extranjeros (`9`, `2`, `10`, `11`) y los montos/cálculos en `COP` de los ejemplos de EE. UU. (`4,243,800.00 COP` = `1,000.00 USD`) y México (`53,047,500.00 COP` = `12,500.00 USD`).
+* **Errores DIAN `FAD15a` y `FAR03` (`docs/use-cases/common-errors.md`, `docs/use-cases/export-scenarios.md`):** reemplazada la entrada incorrecta *"No puedes usar COP en una exportación"* por diagnósticos y ejemplos correctos para `FAD15a` y `FAR03`.
+* **Artefactos AI Hub (`static/ai/*`, `llms.txt`):** regenerados mediante `npm run build` sincronizados a `v3.12.1`.
+
+---
+
 ## [3.12.0] - 2026-12-06
 
 ### Añadido

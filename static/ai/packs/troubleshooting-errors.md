@@ -2,7 +2,7 @@
 
 > Guía de errores 401/404/409/422/503, manejo de concurrencia (Regla 90, DOCUMENT_POSSIBLY_SENT), configuración DIAN, Casas de Software y Glosario.
 
-- **Versión API:** v3.12.0
+- **Versión API:** v3.12.1
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/troubleshooting-errors.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -4452,41 +4452,49 @@ Más detalles en [Envío Masivo de Documentos](https://docs.matias-api.com/docs/
 
 ## 💱 Errores de Moneda y Exportación
 
-### ❌ "Moneda inválida para exportación"
+### ❌ Regla DIAN FAD15a: "Código de divisa inválido" (o Source/Target COP)
 
-**Respuesta del API:**
+Cuando se emite en moneda extranjera o exportación (`type_document_id: 8`), el XML fiscal ante la DIAN debe ir siempre en **Pesos Colombianos (`currency_id: 272`, COP)** con todos los importes en **COP**, y la moneda extranjera destino (ej. `188` = **USD**, `213` = **EUR**) dentro de `payment_exchange_rate.currency_id`.
 
-```json
-{
-  "error": true,
-  "errors": [
-    {
-      "field": "currency_id",
-      "message": "No puedes usar COP en una exportación"
-    }
-  ]
-}
-```
+Si envías `188` (`USD`) en la raíz, `<cbc:DocumentCurrencyCode>` dispara el rechazo DIAN **`FAD15a`**; y si envías `272` (`COP`) en `payment_exchange_rate.currency_id`, se genera una conversión inválida `COP → COP`.
 
-**❌ Incorrecto:**
+**❌ Incorrecto (dispara FAD15a y COP → COP):**
 
 ```json
 {
-  "type_document_id": 8,       // Exportación
-  "currency_id": 170,          // COP ❌
-  "customer": { "country_id": "239" }  // USA
+  "type_document_id": 8,
+  "currency_id": 188,
+  "payment_exchange_rate": {
+    "exchange_rate": "3699.10",
+    "rate_date": "2026-01-09",
+    "currency_id": 272
+  },
+  "customer": { "country_id": "239" }
 }
 ```
 
-**✅ Correcto:**
+**✅ Correcto (COP en raíz + USD en payment_exchange_rate):**
 
 ```json
 {
-  "type_document_id": 8,       // Exportación
-  "currency_id": 272,          // USD ✓
-  "customer": { "country_id": "239" }  // USA
+  "type_document_id": 8,
+  "currency_id": 272,
+  "payment_exchange_rate": {
+    "exchange_rate": "3699.10",
+    "base_rate": "3699.10",
+    "rate_date": "2026-01-09",
+    "currency_id": 188
+  },
+  "customer": { "country_id": "239" }
 }
 ```
+
+### ❌ Regla DIAN FAR03: "SourceCurrencyBaseRate trae valor diferente a 1.00"
+
+Aunque el mensaje literal de la DIAN indica *"SourceCurrencyBaseRate trae valor diferente a 1.00"*, cuando el origen es `COP` hacia una divisa extranjera (`USD` / `EUR`) con `<cbc:TargetCurrencyBaseRate>1.00</cbc:TargetCurrencyBaseRate>`, en factura de exportación (`InvoiceTypeCode: 02`) la DIAN exige la **TRM (`exchange_rate`)** dentro de `<cbc:SourceCurrencyBaseRate>` y rechaza tanto `0` como `1.00`.
+
+- **Desde API v3.7.5:** el backend copia automáticamente `payment_exchange_rate.exchange_rate` en `<cbc:SourceCurrencyBaseRate>`, por lo que `base_rate` pasa a ser opcional.
+- **Compatibilidad o integraciones previas:** envíe `"base_rate"` dentro de `payment_exchange_rate` con el **mismo valor** de `"exchange_rate"` (no envíe `"1.00"` y no lo deje en `0`).
 
 ### ❌ "IVA no permitido en exportación"
 
@@ -4561,7 +4569,8 @@ Encuentra rápidamente la causa probable y la solución recomendada para el cód
 | `DSAJ17b` | 🌍 País inválido en DS a no residentes | 🗺️ Usa un `country_id` oficial de `GET /countries` (249 países DIAN) |
 | `warnings` `ALREADY_*` | 🔁 Regla 90 conciliada | 📖 Revisa el `code` del aviso |
 | `warnings` `PDF_NOT_GENERATED` / `EMAIL_NOT_SENT` | 📄 Falló un paso posterior | ✅ Documento válido: no lo reenvíes |
-| `Currency invalid for export` | 💱 Moneda incorrecta | 💵 Usa currency_id: 272 (USD) |
+| `FAD15a` | 💱 Código de divisa inválido (`DocumentCurrencyCode` / `Source-Target COP`) | 🇨🇴 Usa `currency_id: 272` (`COP`, montos en COP) y divisa destino (ej. `188` USD) en `payment_exchange_rate.currency_id` |
+| `FAR03` | 📉 `SourceCurrencyBaseRate` en `0` o `1.00` en exportación `02` | ⚖️ En **API v3.7.5** se asigna automático desde `exchange_rate`; si envías `base_rate`, pon el mismo valor de `exchange_rate` |
 | `Tax not allowed in export` | 🌎 IVA en exportación | ❌ Usa tax_totals: [] |
 | `Discount exceeds amount` | 🏷️ Descuento > base | ⚖️ Asegura que amount ≤ base_amount |
 | `Required field missing` | 📋 Campo faltante | 📖 Consulta documentación |

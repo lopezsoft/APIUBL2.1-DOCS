@@ -3,7 +3,13 @@ sidebar_position: 18
 ---
 # Factura en USD Exportación
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura de exportación con referencia en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `USD`)
+- `currency_id: 272` corresponde a **Peso Colombiano (COP)**; todos los importes (`lines`, `payments` y `legal_monetary_totals`) deben enviarse en **COP**, y MATIAS los divide automáticamente por `exchange_rate` en la representación gráfica (PDF) para mostrarlos en dólares.
+- `payment_exchange_rate.currency_id: 188` corresponde a **USD** (asegúrese de tener habilitada la moneda `188` en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` (regla DIAN `FAR03`); se conserva en el ejemplo igual a `exchange_rate` por compatibilidad.
+:::
 
 ```json title="invoice_usd.json"
 {

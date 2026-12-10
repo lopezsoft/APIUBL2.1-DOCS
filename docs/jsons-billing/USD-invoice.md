@@ -3,7 +3,13 @@ sidebar_position: 17
 ---
 # Factura en USD
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura nacional (`type_document_id: 7`) con referencia en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `USD`)
+- `currency_id: 272` es **Peso Colombiano (COP)**; todos los importes del JSON deben expresarse en **COP** y el PDF los convierte automáticamente dividiendo por `exchange_rate`.
+- `payment_exchange_rate.currency_id: 188` corresponde a **USD** (habilitada en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna `exchange_rate` automáticamente en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN `FAR03`; en versiones anteriores o por compatibilidad debe enviarse igual a `exchange_rate`.
+:::
 
 ```json title="invoice_usd.json"
 {

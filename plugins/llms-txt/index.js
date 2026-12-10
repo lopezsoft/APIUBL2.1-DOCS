@@ -324,7 +324,7 @@ Accept: application/json
    - \`legal_monetary_totals.tax_inclusive_amount\` = \`tax_exclusive_amount + suma(tax_totals[*].tax_amount)\` (no incluye retenciones \`with_holding_tax_total\`).
    - \`legal_monetary_totals.payable_amount\` = \`tax_inclusive_amount - AllowanceTotalAmount + ChargeTotalAmount + PayableRoundingAmount\` (y \`- PrepaidAmount\` cuando aplique, p. ej. sector salud). \`payable_rounding_amount\` (alias \`rounding\` en \`legal_monetary_totals\` o en raíz) es opcional, acepta positivos y negativos (excepción DIAN \`VLR01\`) y se omite del XML si es \`0\`.
 3. **Exportaciones (\`type_document_id: 8\` o moneda extranjera):**
-   - No deben incluir IVA (\`tax_totals: []\`) y requieren moneda distinta de COP (ej. \`currency_id: 272\` para USD) con su tasa de cambio si aplica.
+   - En exportaciones exentas no incluyas IVA (omite \`tax_totals\` o usa \`[]\`). Mantén siempre \`currency_id: 272\` (**COP**, valor por defecto) y todos los importes del JSON en **COP** (enviar \`188\` en la raíz dispara \`FAD15a\`). Declara la divisa destino habilitada en Ajustes → Monedas dentro de \`payment_exchange_rate\` (ej. \`currency_id: 188\` para USD, \`213\` para EUR) con \`exchange_rate\` mayor a \`0\` y \`rate_date\`. Desde **API v3.7.5**, \`cbc:SourceCurrencyBaseRate\` toma automáticamente \`exchange_rate\` para cumplir la regla DIAN \`FAR03\` (rechaza \`0\` y \`1.00\`); \`base_rate\` es opcional y compatible si coincide con \`exchange_rate\`. El PDF divide los montos en COP entre \`exchange_rate\` para mostrar la divisa destino.
 4. **Sector Salud (Resolución 000948 de 2026 — RIPS):**
    - Usa el objeto \`health\` (\`operation_type\`, \`provider_code\` de 10 dígitos en XML, \`payment_modality\` \`01\`–\`04\`, \`coverage\` \`01\`–\`17\` con \`16\` UPC Contributivo y \`17\` UPC Subsidiado) y \`prepaid_payments\` (objeto o arreglo \`1..4\` con \`scheme_id\` desde \`GET /health/collection-concepts\`). El modo \`"operation_type": "SS-Recaudo"\` omite la extensión XML de salud e \`InvoicePeriod\`.
 
@@ -472,7 +472,7 @@ Write-Host "   - Cursor Rule:       $CursorDir/matias-api.mdc"
 module.exports = function llmsTxtPlugin(context, options = {}) {
   const { siteConfig, siteDir } = context;
   const siteUrl = `${siteConfig.url.replace(/\/+$/, '')}${siteConfig.baseUrl.replace(/\/+$/, '')}`;
-  const version = (siteConfig.customFields && siteConfig.customFields.version) || '3.12.0';
+  const version = (siteConfig.customFields && siteConfig.customFields.version) || '3.12.1';
   const {
     sidebarId,
     title = siteConfig.title,

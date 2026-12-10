@@ -19,7 +19,7 @@ Este ejemplo ilustra cómo emitir una factura de exportación en dólares (USD) 
 * **Datos de Entrega (`deliveries`):** Obligatorio en operaciones logísticas complejas. Registra la fecha de despacho, dirección en el extranjero, datos del transportista y su contacto.
 * **Trazabilidad (`document_references`):** Permite vincular remisiones de salida (`despatch`), recepciones (`receipt`) y la orden de compra (`order_reference`).
 * **Metadatos de Línea (`extra_data`):** Permite imprimir información específica de control sanitario o de inventario en el PDF (como número de **Lote** y **Fecha de Expiración**).
-* **Tasa de Cambio:** Se reporta la conversión a pesos colombianos (COP). *Nota: Se ha removido el campo obsoleto `base_rate` quedando únicamente la TRM en `exchange_rate`.*
+* **Tasa de Cambio y Moneda:** El documento se envía siempre con `currency_id: 272` (**COP**) y todos los importes en **pesos colombianos** (el PDF los divide entre `exchange_rate` para mostrar USD). En `payment_exchange_rate` se reporta la divisa destino (`188` = **USD**) y una TRM mayor a `0` en `exchange_rate`. Desde **API v3.7.5**, el backend copia automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN `FAR03`, por lo que `base_rate` es opcional y totalmente compatible si se envía igual a `exchange_rate`.
 :::
 
 ---
@@ -63,6 +63,7 @@ A continuación, se detalla el JSON avanzado estructurado para el envío a la AP
   ],
   "payment_exchange_rate": {
     "exchange_rate": "4243.80",
+    "base_rate": "4243.80",
     "rate_date": "2025-05-05",
     "currency_id": 188
   },
@@ -166,6 +167,8 @@ A continuación, se detalla el JSON avanzado estructurado para el envío a la AP
 
 ## 📊 Reglas de Validación DIAN
 - [ ] **Tipo de Factura:** El campo `type_document_id` debe ser `8`.
-- [ ] **TRM Reportada:** El campo `exchange_rate` dentro de `payment_exchange_rate` debe contener la tasa oficial. *(Nota: Recuerde no enviar `base_rate` ya que está en desuso)*.
+- [ ] **Moneda e Importes en COP:** Mantenga `currency_id: 272` (`COP`, valor por defecto) y todos los importes en pesos colombianos; el PDF calcula la vista en dólares automáticamente.
+- [ ] **Divisa Destino Habilitada:** Verifique que la moneda `188` (`USD`) esté creada en **Ajustes → Monedas** de la empresa.
+- [ ] **TRM Reportada (`FAR03`):** El campo `exchange_rate` dentro de `payment_exchange_rate` debe ser mayor a `0` con la tasa oficial. Desde **API v3.7.5**, `base_rate` es opcional porque el API asigna `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` automáticamente (si lo envía por compatibilidad, use el mismo valor que `exchange_rate`).
 - [ ] **Incoterms Oficiales:** El código `delivery_id` en `delivery_terms` debe corresponder a la tabla paramétrica oficial DIAN.
 - [ ] **Líneas Libres de IVA:** Al ser una exportación, la línea no debe contener nodos de impuestos ni totales de IVA.

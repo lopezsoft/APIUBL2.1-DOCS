@@ -2,7 +2,7 @@
 
 > Campos obligatorios del Sector Salud, interoperabilidad RIPS, facturación de servicios médicos, copagos y notas crédito de salud.
 
-- **Versión API:** v3.12.0
+- **Versión API:** v3.12.1
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/health-sector-rips.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -831,10 +831,12 @@ Indicador para solicitar que la API **envíe automáticamente por email** el doc
 
 ### `currency_id` 🟢
 
-ID de la moneda del documento (`cbc:DocumentCurrencyCode`). _Este campo es opcional_: si no se envía, la API asume **Peso Colombiano (COP)** (`id: 272`). Solo se debe enviar cuando el documento está en moneda extranjera. Debe ser un entero.
+ID de la moneda del documento (`<cbc:DocumentCurrencyCode>`). Bajo el Anexo Técnico DIAN 1.9, el XML fiscal debe enviarse en **Peso Colombiano (COP)** (`id: 272`, valor predeterminado si se omite este campo), con todos los importes (`lines`, `payments` y `legal_monetary_totals`) expresados en **COP**.
+
+Para facturar o exportar con referencia en moneda extranjera (`USD`, `EUR`, etc.), **mantenga `currency_id: 272` (u omítalo)** e informe la divisa destino y la TRM dentro de [`payment_exchange_rate`](https://docs.matias-api.com/docs/billing-fields#payment_exchange_rate-). No envíe `188` (`USD`) ni otra divisa extranjera en este campo raíz, ya que la DIAN rechaza el documento con la regla `FAD15a` (*Código de divisa inválido*). Debe ser un entero.
 
 :::warning Importante
-La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si envía un `currency_id` de una moneda no configurada en su cuenta, el API rechazará el documento. Consulte las monedas disponibles en el **ENDPOINT** `{{url}}/currencies`.
+Tanto **COP (`272`)** como la moneda extranjera usada en `payment_exchange_rate.currency_id` deben estar **habilitadas en su cuenta** del proveedor tecnológico (**Ajustes → Monedas**). Si envía un `currency_id` de una moneda no configurada en su cuenta, el API rechazará el documento. Consulte las monedas disponibles en el **ENDPOINT** `GET {{url}}/currencies`.
 :::
 
 **💱 Monedas activas**
@@ -845,6 +847,7 @@ La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si 
 | **188** | USD | Dólar Americano | $ |
 | **213** | EUR | Euro | € |
 | **277** | MXN | Peso Mexicano | $ |
+| **283** | BRL | Real Brasileño | R |
 | **270** | ARS | Peso Argentino | $ |
 | **271** | CLP | Peso Chileno | $ |
 | **194** | CAD | Dólar Canadiense | $ |
@@ -862,7 +865,7 @@ La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si 
 - #### Ejemplo
 
 ```json
-"currency_id": 188
+"currency_id": 272
 ```
 
 ### `send_to_queue` 🟢
@@ -1276,25 +1279,28 @@ Título o etiqueta que se muestra debajo de la firma del vendedor en la represen
 
 ### `payment_exchange_rate` 🟡
 
-Tasa de cambio aplicada al documento. _Este campo es obligatorio_ cuando `currency_id` indica una moneda extranjera (diferente a COP). Define la equivalencia entre la moneda extranjera y el Peso Colombiano. Debe ser un objeto.
+Tasa de cambio aplicada al documento. Se utiliza cuando se factura o exporta con referencia en moneda extranjera (obligatorio en facturas de exportación `type_document_id: 8`). El documento debe mantenerse en **Peso Colombiano (`currency_id: 272`, COP)** con todos los importes en **COP**; la representación gráfica (PDF) divide automáticamente esos montos entre `exchange_rate` para mostrarlos en la divisa destino. Debe ser un objeto.
 
 - #### Ejemplo
 
 ```json
 "payment_exchange_rate": {
-    "exchange_rate": "3950.00",
-    "rate_date": "2022-06-28",
+    "exchange_rate": "3699.10",
+    "base_rate": "3699.10",
+    "rate_date": "2026-12-09",
     "currency_id": 188
   }
 ```
 
 - #### Detalle de los campos
   - #### `exchange_rate`
-Valor equivalente de **1 unidad de la moneda extranjera en Pesos Colombianos (COP)**. Por ejemplo, si el documento es en USD y 1 USD = 3950 COP, el valor debe ser `"3950.00"`. _Este campo es obligatorio_ y debe ser un string con valor flotante.
+Valor equivalente de **1 unidad de la moneda extranjera en Pesos Colombianos (COP)**. Por ejemplo, si el documento muestra USD y `1 USD = 3699.10 COP`, el valor debe ser `"3699.10"`. _Este campo es obligatorio_, debe ser numérico y **mayor a `0`**.
+  - #### `base_rate`
+_Campo opcional_ y numérico. Desde **API v3.7.5**, el backend asigna automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN **`FAR03`** (cuando el origen es `COP` y el destino es divisa extranjera con `<cbc:TargetCurrencyBaseRate>1.00</cbc:TargetCurrencyBaseRate>`, la DIAN rechaza tanto `0` como `1.00`). Si decide enviarlo por compatibilidad, indique el mismo valor de `exchange_rate`.
   - #### `rate_date`
 Fecha de la tasa de cambio utilizada. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
   - #### `currency_id`
-ID de la moneda extranjera del documento. _Este campo es obligatorio_ y debe ser un entero. Consulte los valores en [`currency_id`](https://docs.matias-api.com/docs/billing-fields#currency_id-).
+ID de la moneda extranjera **destino** habilitada en **Ajustes → Monedas** de la empresa (por ejemplo, `188` para `USD` o `213` para `EUR`). _Este campo es obligatorio_ y debe ser un entero; no envíe `272` (`COP`). Consulte los valores en [`currency_id`](https://docs.matias-api.com/docs/billing-fields#currency_id-).
 
 ### `point_of_sale` 🟡
 

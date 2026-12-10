@@ -2,7 +2,7 @@
 
 > Endpoints de emisión FEV, Documento Equivalente POS, Notas Crédito/Débito, diccionario completo de campos UBL 2.1 y payloads JSON.
 
-- **Versión API:** v3.12.0
+- **Versión API:** v3.12.1
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/invoicing-pos-notes.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -872,10 +872,12 @@ Indicador para solicitar que la API **envíe automáticamente por email** el doc
 
 ### `currency_id` 🟢
 
-ID de la moneda del documento (`cbc:DocumentCurrencyCode`). _Este campo es opcional_: si no se envía, la API asume **Peso Colombiano (COP)** (`id: 272`). Solo se debe enviar cuando el documento está en moneda extranjera. Debe ser un entero.
+ID de la moneda del documento (`<cbc:DocumentCurrencyCode>`). Bajo el Anexo Técnico DIAN 1.9, el XML fiscal debe enviarse en **Peso Colombiano (COP)** (`id: 272`, valor predeterminado si se omite este campo), con todos los importes (`lines`, `payments` y `legal_monetary_totals`) expresados en **COP**.
+
+Para facturar o exportar con referencia en moneda extranjera (`USD`, `EUR`, etc.), **mantenga `currency_id: 272` (u omítalo)** e informe la divisa destino y la TRM dentro de [`payment_exchange_rate`](https://docs.matias-api.com/docs/billing-fields#payment_exchange_rate-). No envíe `188` (`USD`) ni otra divisa extranjera en este campo raíz, ya que la DIAN rechaza el documento con la regla `FAD15a` (*Código de divisa inválido*). Debe ser un entero.
 
 :::warning Importante
-La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si envía un `currency_id` de una moneda no configurada en su cuenta, el API rechazará el documento. Consulte las monedas disponibles en el **ENDPOINT** `{{url}}/currencies`.
+Tanto **COP (`272`)** como la moneda extranjera usada en `payment_exchange_rate.currency_id` deben estar **habilitadas en su cuenta** del proveedor tecnológico (**Ajustes → Monedas**). Si envía un `currency_id` de una moneda no configurada en su cuenta, el API rechazará el documento. Consulte las monedas disponibles en el **ENDPOINT** `GET {{url}}/currencies`.
 :::
 
 **💱 Monedas activas**
@@ -886,6 +888,7 @@ La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si 
 | **188** | USD | Dólar Americano | $ |
 | **213** | EUR | Euro | € |
 | **277** | MXN | Peso Mexicano | $ |
+| **283** | BRL | Real Brasileño | R |
 | **270** | ARS | Peso Argentino | $ |
 | **271** | CLP | Peso Chileno | $ |
 | **194** | CAD | Dólar Canadiense | $ |
@@ -903,7 +906,7 @@ La moneda debe estar **habilitada en su cuenta** del proveedor tecnológico. Si 
 - #### Ejemplo
 
 ```json
-"currency_id": 188
+"currency_id": 272
 ```
 
 ### `send_to_queue` 🟢
@@ -1317,25 +1320,28 @@ Título o etiqueta que se muestra debajo de la firma del vendedor en la represen
 
 ### `payment_exchange_rate` 🟡
 
-Tasa de cambio aplicada al documento. _Este campo es obligatorio_ cuando `currency_id` indica una moneda extranjera (diferente a COP). Define la equivalencia entre la moneda extranjera y el Peso Colombiano. Debe ser un objeto.
+Tasa de cambio aplicada al documento. Se utiliza cuando se factura o exporta con referencia en moneda extranjera (obligatorio en facturas de exportación `type_document_id: 8`). El documento debe mantenerse en **Peso Colombiano (`currency_id: 272`, COP)** con todos los importes en **COP**; la representación gráfica (PDF) divide automáticamente esos montos entre `exchange_rate` para mostrarlos en la divisa destino. Debe ser un objeto.
 
 - #### Ejemplo
 
 ```json
 "payment_exchange_rate": {
-    "exchange_rate": "3950.00",
-    "rate_date": "2022-06-28",
+    "exchange_rate": "3699.10",
+    "base_rate": "3699.10",
+    "rate_date": "2026-12-09",
     "currency_id": 188
   }
 ```
 
 - #### Detalle de los campos
   - #### `exchange_rate`
-Valor equivalente de **1 unidad de la moneda extranjera en Pesos Colombianos (COP)**. Por ejemplo, si el documento es en USD y 1 USD = 3950 COP, el valor debe ser `"3950.00"`. _Este campo es obligatorio_ y debe ser un string con valor flotante.
+Valor equivalente de **1 unidad de la moneda extranjera en Pesos Colombianos (COP)**. Por ejemplo, si el documento muestra USD y `1 USD = 3699.10 COP`, el valor debe ser `"3699.10"`. _Este campo es obligatorio_, debe ser numérico y **mayor a `0`**.
+  - #### `base_rate`
+_Campo opcional_ y numérico. Desde **API v3.7.5**, el backend asigna automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN **`FAR03`** (cuando el origen es `COP` y el destino es divisa extranjera con `<cbc:TargetCurrencyBaseRate>1.00</cbc:TargetCurrencyBaseRate>`, la DIAN rechaza tanto `0` como `1.00`). Si decide enviarlo por compatibilidad, indique el mismo valor de `exchange_rate`.
   - #### `rate_date`
 Fecha de la tasa de cambio utilizada. _Este campo es obligatorio_ y debe ser un string en formato `YYYY-MM-DD`.
   - #### `currency_id`
-ID de la moneda extranjera del documento. _Este campo es obligatorio_ y debe ser un entero. Consulte los valores en [`currency_id`](https://docs.matias-api.com/docs/billing-fields#currency_id-).
+ID de la moneda extranjera **destino** habilitada en **Ajustes → Monedas** de la empresa (por ejemplo, `188` para `USD` o `213` para `EUR`). _Este campo es obligatorio_ y debe ser un entero; no envíe `272` (`COP`). Consulte los valores en [`currency_id`](https://docs.matias-api.com/docs/billing-fields#currency_id-).
 
 ### `point_of_sale` 🟡
 
@@ -4807,7 +4813,13 @@ A continuación se muestra un ejemplo de un JSON que representa una factura con 
 
 # Factura en USD
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura nacional (`type_document_id: 7`) con referencia en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `USD`)
+- `currency_id: 272` es **Peso Colombiano (COP)**; todos los importes del JSON deben expresarse en **COP** y el PDF los convierte automáticamente dividiendo por `exchange_rate`.
+- `payment_exchange_rate.currency_id: 188` corresponde a **USD** (habilitada en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna `exchange_rate` automáticamente en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN `FAR03`; en versiones anteriores o por compatibilidad debe enviarse igual a `exchange_rate`.
+:::
 
 ```json title="invoice_usd.json"
 {
@@ -4869,7 +4881,13 @@ A continuación se muestra un ejemplo de un JSON que representa una factura en d
 
 # Factura en USD Exportación
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura de exportación con referencia en dólares. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `USD`)
+- `currency_id: 272` corresponde a **Peso Colombiano (COP)**; todos los importes (`lines`, `payments` y `legal_monetary_totals`) deben enviarse en **COP**, y MATIAS los divide automáticamente por `exchange_rate` en la representación gráfica (PDF) para mostrarlos en dólares.
+- `payment_exchange_rate.currency_id: 188` corresponde a **USD** (asegúrese de tener habilitada la moneda `188` en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` (regla DIAN `FAR03`); se conserva en el ejemplo igual a `exchange_rate` por compatibilidad.
+:::
 
 ```json title="invoice_usd.json"
 {
@@ -4932,7 +4950,13 @@ A continuación se muestra un ejemplo de un JSON que representa una factura en d
 
 # Factura en Euros
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en euros. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura con referencia en euros. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `EUR`)
+- Al omitir `currency_id` (o enviar `272`), el XML fiscal se genera en **Peso Colombiano (COP)** y todos los importes del JSON se expresan en **COP**; el PDF los convierte dividiendo por `exchange_rate`.
+- `payment_exchange_rate.currency_id: 213` corresponde a **EUR** (asegúrese de tener la moneda `213` habilitada en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna `exchange_rate` automáticamente en `<cbc:SourceCurrencyBaseRate>` (regla DIAN `FAR03`); si se envía por compatibilidad, debe coincidir con `exchange_rate`.
+:::
 
 ```json title="invoice-euro.json"
 {
@@ -5106,7 +5130,7 @@ Este ejemplo ilustra cómo emitir una factura de exportación en dólares (USD) 
 * **Datos de Entrega (`deliveries`):** Obligatorio en operaciones logísticas complejas. Registra la fecha de despacho, dirección en el extranjero, datos del transportista y su contacto.
 * **Trazabilidad (`document_references`):** Permite vincular remisiones de salida (`despatch`), recepciones (`receipt`) y la orden de compra (`order_reference`).
 * **Metadatos de Línea (`extra_data`):** Permite imprimir información específica de control sanitario o de inventario en el PDF (como número de **Lote** y **Fecha de Expiración**).
-* **Tasa de Cambio:** Se reporta la conversión a pesos colombianos (COP). *Nota: Se ha removido el campo obsoleto `base_rate` quedando únicamente la TRM en `exchange_rate`.*
+* **Tasa de Cambio y Moneda:** El documento se envía siempre con `currency_id: 272` (**COP**) y todos los importes en **pesos colombianos** (el PDF los divide entre `exchange_rate` para mostrar USD). En `payment_exchange_rate` se reporta la divisa destino (`188` = **USD**) y una TRM mayor a `0` en `exchange_rate`. Desde **API v3.7.5**, el backend copia automáticamente `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir la regla DIAN `FAR03`, por lo que `base_rate` es opcional y totalmente compatible si se envía igual a `exchange_rate`.
 :::
 
 ---
@@ -5149,6 +5173,7 @@ A continuación, se detalla el JSON avanzado estructurado para el envío a la AP
   ],
   "payment_exchange_rate": {
     "exchange_rate": "4243.80",
+    "base_rate": "4243.80",
     "rate_date": "2025-05-05",
     "currency_id": 188
   },
@@ -5251,7 +5276,9 @@ A continuación, se detalla el JSON avanzado estructurado para el envío a la AP
 
 ## 📊 Reglas de Validación DIAN
 - [ ] **Tipo de Factura:** El campo `type_document_id` debe ser `8`.
-- [ ] **TRM Reportada:** El campo `exchange_rate` dentro de `payment_exchange_rate` debe contener la tasa oficial. *(Nota: Recuerde no enviar `base_rate` ya que está en desuso)*.
+- [ ] **Moneda e Importes en COP:** Mantenga `currency_id: 272` (`COP`, valor por defecto) y todos los importes en pesos colombianos; el PDF calcula la vista en dólares automáticamente.
+- [ ] **Divisa Destino Habilitada:** Verifique que la moneda `188` (`USD`) esté creada en **Ajustes → Monedas** de la empresa.
+- [ ] **TRM Reportada (`FAR03`):** El campo `exchange_rate` dentro de `payment_exchange_rate` debe ser mayor a `0` con la tasa oficial. Desde **API v3.7.5**, `base_rate` es opcional porque el API asigna `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` automáticamente (si lo envía por compatibilidad, use el mismo valor que `exchange_rate`).
 - [ ] **Incoterms Oficiales:** El código `delivery_id` en `delivery_terms` debe corresponder a la tabla paramétrica oficial DIAN.
 - [ ] **Líneas Libres de IVA:** Al ser una exportación, la línea no debe contener nodos de impuestos ni totales de IVA.
 
@@ -9627,10 +9654,10 @@ Antes de empezar, asegúrate de tener:
 |---|---|---|
 | **Tipo de Documento** | `type_document_id: 8` | 🌎 Factura de Exportación |
 | **Operación** | `operation_type_id: 1` | 🔄 Operación estándar |
-| **Moneda** | `currency_id: 272` | 💵 Dólares USD (u otra moneda) |
+| **Moneda** | `currency_id: 272` | 🇨🇴 Pesos colombianos (COP) — todos los montos van en COP |
 | **IVA** | Exento (0%) | 🚫 Sin impuestos |
 | **Cliente** | País ≠ Colombia | 🌍 Extranjero |
-| **Tasa de Cambio** | `payment_exchange_rate` | 💱 TRM del día |
+| **Tasa de Cambio** | `payment_exchange_rate` | 💱 Divisa destino (ej. `188` = USD) y TRM del día (`> 0`) |
 
 ## Paso 1: Información del Cliente Exterior
 
@@ -9667,11 +9694,12 @@ El cliente debe ser de otro país:
 
 ### 📍 Tipos de Documento para Extranjeros
 
-| Código | Tipo de Documento | 📝 Uso |
-|--------|------------------|------|
-| `10` | **Pasaporte** | Personas naturales extranjeras |
-| `3` | **Cédula Extranjería** | Extranjeros residentes en Colombia |
-| `12` | **NIT Extranjero** | Empresas internacionales |
+| Código (`identity_document_id`) | Tipo de Documento | 📝 Uso |
+|---|---|---|
+| `9` | **Pasaporte** (código DIAN `41`) | Personas naturales extranjeras |
+| `2` | **Cédula de Extranjería** (código DIAN `22`) | Extranjeros residentes en Colombia |
+| `10` | **Documento de identificación extranjero** (código DIAN `42`) | Personas o entidades extranjeras |
+| `11` | **NIT de otro país** (código DIAN `50`) | Empresas internacionales (EE. UU., etc.) |
 
 ---
 
@@ -9697,23 +9725,23 @@ Usa la **TRM oficial** del día de la transacción. Puedes consultarla en el [Ba
 
 | Campo | Tipo | Descripción | Ejemplo |
 |-------|------|-------------|----------|
-| `currency_id` | integer | 💵 Moneda del documento | `272` (USD) |
-| `exchange_rate` | decimal | 💱 TRM del día (pesos/dólar) | `"4243.80"` |
-| `base_rate` | decimal | 📊 Tasa base (igual a exchange_rate) | `"4243.80"` |
-| `rate_date` | date | 📅 Fecha de la transacción | `"2025-05-05"` |
-| `currency_id` (dentro) | integer | 💴 Moneda base (COP = 188) | `188` |
+| `currency_id` | integer | 🇨🇴 Moneda raíz del documento (**COP**, valor por defecto si se omite; todos los importes del JSON van en COP) | `272` (COP) |
+| `exchange_rate` | decimal | 💱 TRM del día (`> 0`, COP por 1 unidad de moneda extranjera) | `"4243.80"` |
+| `base_rate` | decimal | 📊 Opcional desde **API v3.7.5** (el backend usa `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir DIAN `FAR03`; si se envía, usar igual a `exchange_rate`) | `"4243.80"` |
+| `rate_date` | date | 📅 Fecha de la tasa de cambio (`YYYY-MM-DD`) | `"2025-05-05"` |
+| `currency_id` (dentro) | integer | 💵 Moneda extranjera **destino** habilitada en **Ajustes → Monedas** | `188` (USD) |
 
 ### 💵 Códigos de Moneda Comunes
 
-💵 **USD (Dólar):** 272
+🇨🇴 **COP (Peso CO):** 272
 
-💶 **EUR (Euro):** 273
+💵 **USD (Dólar):** 188
 
-💴 **COP (Peso):** 170
+💶 **EUR (Euro):** 213
 
-💵 **MXN (Peso MX):** 274
+💵 **MXN (Peso MX):** 277
 
-💶 **BRL (Real):** 275
+💶 **BRL (Real):** 283
 
 ---
 
@@ -9738,7 +9766,7 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
     {
       "payment_method_id": 1,
       "means_payment_id": 42,
-      "value_paid": "4243.80"
+      "value_paid": "4243800.00"
     }
   ],
   
@@ -9751,7 +9779,7 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
   
   "customer": {
     "country_id": "239",
-    "identity_document_id": "10",
+    "identity_document_id": "11",
     "type_organization_id": 1,
     "company_name": "AMAZON",
     "dni": "444444055",
@@ -9764,53 +9792,53 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
     {
       "invoiced_quantity": "1.00",
       "quantity_units_id": "1093",
-      "line_extension_amount": "4243.80",
+      "line_extension_amount": "4243800.00",
       "free_of_charge_indicator": false,
       "description": "HONORARIOS REPRESENTACION LEGAL",
       "code": "999-001",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "4243.80",
+      "price_amount": "4243800.00",
       "base_quantity": 1.00
     }
   ],
   
   "legal_monetary_totals": {
-    "line_extension_amount": "4243.80",
+    "line_extension_amount": "4243800.00",
     "tax_exclusive_amount": "0.00",
-    "tax_inclusive_amount": "4243.80",
-    "payable_amount": 4243.80
+    "tax_inclusive_amount": "4243800.00",
+    "payable_amount": 4243800.00
   }
 }
 ```
 
 ### 🧮 Desglose de Cálculos
 
-#### 💰 Cálculo en USD
+#### 🇨🇴 Importes enviados en el JSON (COP)
 
-| 💵 Precio unitario (USD): | **$4,243.80** |
+| 💵 Precio unitario (COP): | **$4,243,800.00 COP** |
 |---|---|
 
 | 📦 Cantidad: | **1** |
 
-| ➕ Subtotal (USD): | **$4,243.80** |
+| ➕ Subtotal (COP): | **$4,243,800.00 COP** |
 
 | 🚫 Impuesto: | **$0.00 (Exento)** |
 
-| 🎯 TOTAL (USD): | **$4,243.80** |
+| 🎯 TOTAL XML DIAN (COP): | **$4,243,800.00 COP** |
 
-#### 💱 Conversión a COP
+#### 📄 Visualización en el PDF (USD)
 
 **TRM:** 4,243.80 COP/USD  
 
-**Equivalente en COP:** $4,243.80 USD × 4,243.80 = ~$18,000,000 COP
+**Valor mostrado en PDF (USD):** $4,243,800.00 COP ÷ 4,243.80 = $1,000.00 USD
 
 ---
 
 ## 📦 Paso 4: Exportación con Múltiples Líneas
 
 :::info Caso Real
-Exportación de **textiles a México** con múltiples productos.
+Exportación de **textiles a México** con múltiples productos. Todos los importes del JSON se envían en **COP** (equivalentes a `12,500.00 USD` con TRM `4,243.80`) para que el XML fiscal cumpla con la DIAN y el PDF muestre el desglose en `USD`.
 :::
 
 ```json
@@ -9828,7 +9856,7 @@ Exportación de **textiles a México** con múltiples productos.
     {
       "payment_method_id": 1,
       "means_payment_id": 42,
-      "value_paid": "12500.00"
+      "value_paid": "53047500.00"
     }
   ],
   
@@ -9842,7 +9870,7 @@ Exportación de **textiles a México** con múltiples productos.
   "customer": {
     "country_id": "137",
     "city_id": "100001",
-    "identity_document_id": "10",
+    "identity_document_id": "11",
     "type_organization_id": 2,
     "company_name": "GRUPO COMERCIAL MEXICO",
     "dni": "AAA123456789",
@@ -9856,34 +9884,34 @@ Exportación de **textiles a México** con múltiples productos.
     {
       "invoiced_quantity": "100",
       "quantity_units_id": "1093",
-      "line_extension_amount": "7500.00",
+      "line_extension_amount": "31828500.00",
       "free_of_charge_indicator": false,
       "description": "TEXTILES - Tela de algodón 100%",
       "code": "TEX-001",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "75.00",
+      "price_amount": "318285.00",
       "base_quantity": "100"
     },
     {
       "invoiced_quantity": "50",
       "quantity_units_id": "1093",
-      "line_extension_amount": "5000.00",
+      "line_extension_amount": "21219000.00",
       "free_of_charge_indicator": false,
       "description": "TEXTILES - Hilo de poliéster",
       "code": "TEX-002",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "100.00",
+      "price_amount": "424380.00",
       "base_quantity": "50"
     }
   ],
   
   "legal_monetary_totals": {
-    "line_extension_amount": "12500.00",
+    "line_extension_amount": "53047500.00",
     "tax_exclusive_amount": "0.00",
-    "tax_inclusive_amount": "12500.00",
-    "payable_amount": 12500.00
+    "tax_inclusive_amount": "53047500.00",
+    "payable_amount": 53047500.00
   }
 }
 ```
@@ -9981,21 +10009,21 @@ Estas validaciones son **obligatorias** para facturas de exportación:
 
 El cliente debe ser de un país diferente a Colombia
 
-☐ `identity_document_id` es de extranjero (10, 3, 12)  
+☐ `identity_document_id` es de extranjero (`9`, `2`, `10`, `11`)  
 
-Usar pasaporte, cédula extranjería o NIT extranjero
+Usar Pasaporte, Cédula de Extranjería, Documento extranjero o NIT de otro país
 
 ☐ `type_document_id: 8` (Exportación)  
 
 Tipo de documento específico para exportación
 
-☐ `currency_id: 272` (USD) u otra moneda válida  
+☐ `currency_id: 272` (COP)  
 
-Especificar moneda extranjera correcta
+Mantener COP en la raíz (valor por defecto) y todos los montos en pesos colombianos
 
 ☐ `payment_exchange_rate` completado  
 
-TRM del día con todos los campos requeridos
+Divisa destino extranjera habilitada en Ajustes → Monedas (ej. 188 USD), `exchange_rate` mayor a 0 y `rate_date` (`base_rate` opcional desde API v3.7.5)
 
 ☐ IVA = 0% (exento)  
 
@@ -10019,17 +10047,23 @@ Monto a pagar coincide con total
 
 **✅ Solución:** Especifica un `country_id` válido del exterior (ej: 239 para USA)
 
-### ❌ Error: "Currency mismatch"
+### ❌ Rechazo DIAN FAR03: "SourceCurrencyBaseRate trae valor diferente a 1.00"
 
-**❌ Causa:** Moneda no coincide entre línea y totales  
+**❌ Causa:** Cuando el XML se emite en `COP` con conversión a moneda extranjera y `TargetCurrencyBaseRate = 1.00`, la DIAN exige la TRM en `SourceCurrencyBaseRate` (rechaza `0` y `1.00`, especialmente en exportación tipo `02`).  
 
-**✅ Solución:** Usa `currency_id: 272` (USD) en **todo el documento**
+**✅ Solución:** Desde **API v3.7.5** el backend asigna automáticamente `exchange_rate` en ese nodo. En versiones previas o por compatibilidad, envíe `base_rate` dentro de `payment_exchange_rate` con exactamente el mismo valor de `exchange_rate`.
+
+### ❌ Rechazo DIAN FAD15a: "Código de divisa inválido" (o Source/Target COP)
+
+**❌ Causa:** Se envió `188` (USD) en el `currency_id` raíz y/o `272` (COP) dentro de `payment_exchange_rate.currency_id`.  
+
+**✅ Solución:** Use `currency_id: 272` (**COP**) con importes en pesos colombianos en la raíz y coloque la divisa extranjera (ej. `188` para USD) en `payment_exchange_rate.currency_id`.
 
 ### ❌ Error: "Exchange rate required"
 
-**❌ Causa:** `payment_exchange_rate` no está definido  
+**❌ Causa:** `payment_exchange_rate` no está definido o `exchange_rate` no es mayor a 0.  
 
-**✅ Solución:** Añade `payment_exchange_rate` con TRM del día
+**✅ Solución:** Añade `payment_exchange_rate` con `exchange_rate` mayor a 0, `rate_date` (`YYYY-MM-DD`) y `currency_id` de la divisa destino habilitada en Ajustes → Monedas.
 
 ### ❌ Error: "Tax not allowed for exports"
 

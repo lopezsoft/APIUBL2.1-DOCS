@@ -2,7 +2,7 @@
 
 > Nómina individual, notas de ajuste (reemplazo y eliminación), Documento Soporte en adquisiciones a no obligados (residentes y no residentes).
 
-- **Versión API:** v3.12.0
+- **Versión API:** v3.12.1
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/payroll-support-doc.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

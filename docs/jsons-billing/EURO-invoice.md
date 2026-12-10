@@ -3,7 +3,13 @@ sidebar_position: 19
 ---
 # Factura en Euros
 
-A continuación se muestra un ejemplo de un JSON que representa una factura en euros. Este JSON se puede utilizar para pruebas o para simular una factura real.
+A continuación se muestra un ejemplo de un JSON que representa una factura con referencia en euros. Este JSON se puede utilizar para pruebas o para simular una factura real.
+
+:::info Contrato de moneda (`COP` → `EUR`)
+- Al omitir `currency_id` (o enviar `272`), el XML fiscal se genera en **Peso Colombiano (COP)** y todos los importes del JSON se expresan en **COP**; el PDF los convierte dividiendo por `exchange_rate`.
+- `payment_exchange_rate.currency_id: 213` corresponde a **EUR** (asegúrese de tener la moneda `213` habilitada en **Ajustes → Monedas**).
+- Desde **API v3.7.5**, `base_rate` es opcional porque el backend asigna `exchange_rate` automáticamente en `<cbc:SourceCurrencyBaseRate>` (regla DIAN `FAR03`); si se envía por compatibilidad, debe coincidir con `exchange_rate`.
+:::
 
 ```json title="invoice-euro.json"
 {

@@ -60,10 +60,10 @@ Antes de empezar, asegúrate de tener:
 |---|---|---|
 | **Tipo de Documento** | `type_document_id: 8` | 🌎 Factura de Exportación |
 | **Operación** | `operation_type_id: 1` | 🔄 Operación estándar |
-| **Moneda** | `currency_id: 272` | 💵 Dólares USD (u otra moneda) |
+| **Moneda** | `currency_id: 272` | 🇨🇴 Pesos colombianos (COP) — todos los montos van en COP |
 | **IVA** | Exento (0%) | 🚫 Sin impuestos |
 | **Cliente** | País ≠ Colombia | 🌍 Extranjero |
-| **Tasa de Cambio** | `payment_exchange_rate` | 💱 TRM del día |
+| **Tasa de Cambio** | `payment_exchange_rate` | 💱 Divisa destino (ej. `188` = USD) y TRM del día (`> 0`) |
 
 </div>
 
@@ -114,11 +114,12 @@ El cliente debe ser de otro país:
 
 <div style={{overflowX: 'auto'}}>
 
-| Código | Tipo de Documento | 📝 Uso |
-|--------|------------------|------|
-| `10` | **Pasaporte** | Personas naturales extranjeras |
-| `3` | **Cédula Extranjería** | Extranjeros residentes en Colombia |
-| `12` | **NIT Extranjero** | Empresas internacionales |
+| Código (`identity_document_id`) | Tipo de Documento | 📝 Uso |
+|---|---|---|
+| `9` | **Pasaporte** (código DIAN `41`) | Personas naturales extranjeras |
+| `2` | **Cédula de Extranjería** (código DIAN `22`) | Extranjeros residentes en Colombia |
+| `10` | **Documento de identificación extranjero** (código DIAN `42`) | Personas o entidades extranjeras |
+| `11` | **NIT de otro país** (código DIAN `50`) | Empresas internacionales (EE. UU., etc.) |
 
 </div>
 
@@ -148,11 +149,11 @@ Usa la **TRM oficial** del día de la transacción. Puedes consultarla en el [Ba
 
 | Campo | Tipo | Descripción | Ejemplo |
 |-------|------|-------------|----------|
-| `currency_id` | integer | 💵 Moneda del documento | `272` (USD) |
-| `exchange_rate` | decimal | 💱 TRM del día (pesos/dólar) | `"4243.80"` |
-| `base_rate` | decimal | 📊 Tasa base (igual a exchange_rate) | `"4243.80"` |
-| `rate_date` | date | 📅 Fecha de la transacción | `"2025-05-05"` |
-| `currency_id` (dentro) | integer | 💴 Moneda base (COP = 188) | `188` |
+| `currency_id` | integer | 🇨🇴 Moneda raíz del documento (**COP**, valor por defecto si se omite; todos los importes del JSON van en COP) | `272` (COP) |
+| `exchange_rate` | decimal | 💱 TRM del día (`> 0`, COP por 1 unidad de moneda extranjera) | `"4243.80"` |
+| `base_rate` | decimal | 📊 Opcional desde **API v3.7.5** (el backend usa `exchange_rate` en `<cbc:SourceCurrencyBaseRate>` para cumplir DIAN `FAR03`; si se envía, usar igual a `exchange_rate`) | `"4243.80"` |
+| `rate_date` | date | 📅 Fecha de la tasa de cambio (`YYYY-MM-DD`) | `"2025-05-05"` |
+| `currency_id` (dentro) | integer | 💵 Moneda extranjera **destino** habilitada en **Ajustes → Monedas** | `188` (USD) |
 
 </div>
 
@@ -160,19 +161,19 @@ Usa la **TRM oficial** del día de la transacción. Puedes consultarla en el [Ba
 
 <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', margin: '1rem 0'}}>
   <div style={{padding: '0.75rem', backgroundColor: '#d4edda', borderRadius: '6px', border: '1px solid #28a745'}}>
-    💵 <strong>USD (Dólar):</strong> 272
+    🇨🇴 <strong>COP (Peso CO):</strong> 272
   </div>
   <div style={{padding: '0.75rem', backgroundColor: '#d4edda', borderRadius: '6px', border: '1px solid #28a745'}}>
-    💶 <strong>EUR (Euro):</strong> 273
+    💵 <strong>USD (Dólar):</strong> 188
   </div>
   <div style={{padding: '0.75rem', backgroundColor: '#d4edda', borderRadius: '6px', border: '1px solid #28a745'}}>
-    💴 <strong>COP (Peso):</strong> 170
+    💶 <strong>EUR (Euro):</strong> 213
   </div>
   <div style={{padding: '0.75rem', backgroundColor: '#d4edda', borderRadius: '6px', border: '1px solid #28a745'}}>
-    💵 <strong>MXN (Peso MX):</strong> 274
+    💵 <strong>MXN (Peso MX):</strong> 277
   </div>
   <div style={{padding: '0.75rem', backgroundColor: '#d4edda', borderRadius: '6px', border: '1px solid #28a745'}}>
-    💶 <strong>BRL (Real):</strong> 275
+    💶 <strong>BRL (Real):</strong> 283
   </div>
 </div>
 
@@ -199,7 +200,7 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
     {
       "payment_method_id": 1,
       "means_payment_id": 42,
-      "value_paid": "4243.80"
+      "value_paid": "4243800.00"
     }
   ],
   
@@ -212,7 +213,7 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
   
   "customer": {
     "country_id": "239",
-    "identity_document_id": "10",
+    "identity_document_id": "11",
     "type_organization_id": 1,
     "company_name": "AMAZON",
     "dni": "444444055",
@@ -225,22 +226,22 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
     {
       "invoiced_quantity": "1.00",
       "quantity_units_id": "1093",
-      "line_extension_amount": "4243.80",
+      "line_extension_amount": "4243800.00",
       "free_of_charge_indicator": false,
       "description": "HONORARIOS REPRESENTACION LEGAL",
       "code": "999-001",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "4243.80",
+      "price_amount": "4243800.00",
       "base_quantity": 1.00
     }
   ],
   
   "legal_monetary_totals": {
-    "line_extension_amount": "4243.80",
+    "line_extension_amount": "4243800.00",
     "tax_exclusive_amount": "0.00",
-    "tax_inclusive_amount": "4243.80",
-    "payable_amount": 4243.80
+    "tax_inclusive_amount": "4243800.00",
+    "payable_amount": 4243800.00
   }
 }
 ```
@@ -248,38 +249,38 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
 ### 🧮 Desglose de Cálculos
 
 <div style={{backgroundColor: '#e7f3ff', padding: '1.5rem', borderRadius: '8px', border: '2px solid #0066cc', margin: '1rem 0'}}>
-  <h4 style={{marginTop: 0}}>💰 Cálculo en USD</h4>
+  <h4 style={{marginTop: 0}}>🇨🇴 Importes enviados en el JSON (COP)</h4>
   <table style={{width: '100%', borderCollapse: 'collapse'}}>
     <tbody>
       <tr style={{borderBottom: '1px solid #dee2e6'}}>
-        <td style={{padding: '0.5rem'}}>💵 Precio unitario (USD):</td>
-        <td style={{padding: '0.5rem', textAlign: 'right'}}><strong>$4,243.80</strong></td>
+        <td style={{padding: '0.5rem'}}>💵 Precio unitario (COP):</td>
+        <td style={{padding: '0.5rem', textAlign: 'right'}}><strong>$4,243,800.00 COP</strong></td>
       </tr>
       <tr style={{borderBottom: '1px solid #dee2e6'}}>
         <td style={{padding: '0.5rem'}}>📦 Cantidad:</td>
         <td style={{padding: '0.5rem', textAlign: 'right'}}><strong>1</strong></td>
       </tr>
       <tr style={{borderBottom: '2px solid #0066cc', backgroundColor: '#f0f7ff'}}>
-        <td style={{padding: '0.5rem'}}>➕ Subtotal (USD):</td>
-        <td style={{padding: '0.5rem', textAlign: 'right'}}><strong>$4,243.80</strong></td>
+        <td style={{padding: '0.5rem'}}>➕ Subtotal (COP):</td>
+        <td style={{padding: '0.5rem', textAlign: 'right'}}><strong>$4,243,800.00 COP</strong></td>
       </tr>
       <tr style={{borderBottom: '1px solid #dee2e6'}}>
         <td style={{padding: '0.5rem'}}>🚫 Impuesto:</td>
         <td style={{padding: '0.5rem', textAlign: 'right', color: '#6c757d'}}><strong>$0.00 (Exento)</strong></td>
       </tr>
       <tr style={{backgroundColor: '#d4edda', fontWeight: 'bold'}}>
-        <td style={{padding: '0.5rem'}}>🎯 TOTAL (USD):</td>
-        <td style={{padding: '0.5rem', textAlign: 'right', fontSize: '1.2rem', color: '#28a745'}}><strong>$4,243.80</strong></td>
+        <td style={{padding: '0.5rem'}}>🎯 TOTAL XML DIAN (COP):</td>
+        <td style={{padding: '0.5rem', textAlign: 'right', fontSize: '1.2rem', color: '#28a745'}}><strong>$4,243,800.00 COP</strong></td>
       </tr>
     </tbody>
   </table>
 </div>
 
 <div style={{backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '8px', border: '1px solid #ffc107', margin: '1rem 0'}}>
-  <h4 style={{marginTop: 0}}>💱 Conversión a COP</h4>
+  <h4 style={{marginTop: 0}}>📄 Visualización en el PDF (USD)</h4>
   <div style={{fontSize: '1.1rem'}}>
     <strong>TRM:</strong> 4,243.80 COP/USD<br/>
-    <strong>Equivalente en COP:</strong> $4,243.80 USD × 4,243.80 = <span style={{color: '#856404', fontWeight: 'bold'}}>~$18,000,000 COP</span>
+    <strong>Valor mostrado en PDF (USD):</strong> $4,243,800.00 COP ÷ 4,243.80 = <span style={{color: '#856404', fontWeight: 'bold'}}>$1,000.00 USD</span>
   </div>
 </div>
 
@@ -288,7 +289,7 @@ Este es el JSON **real y completo** para una factura de exportación a Estados U
 ## 📦 Paso 4: Exportación con Múltiples Líneas
 
 :::info Caso Real
-Exportación de **textiles a México** con múltiples productos.
+Exportación de **textiles a México** con múltiples productos. Todos los importes del JSON se envían en **COP** (equivalentes a `12,500.00 USD` con TRM `4,243.80`) para que el XML fiscal cumpla con la DIAN y el PDF muestre el desglose en `USD`.
 :::
 
 ```json
@@ -306,7 +307,7 @@ Exportación de **textiles a México** con múltiples productos.
     {
       "payment_method_id": 1,
       "means_payment_id": 42,
-      "value_paid": "12500.00"
+      "value_paid": "53047500.00"
     }
   ],
   
@@ -320,7 +321,7 @@ Exportación de **textiles a México** con múltiples productos.
   "customer": {
     "country_id": "137",
     "city_id": "100001",
-    "identity_document_id": "10",
+    "identity_document_id": "11",
     "type_organization_id": 2,
     "company_name": "GRUPO COMERCIAL MEXICO",
     "dni": "AAA123456789",
@@ -334,34 +335,34 @@ Exportación de **textiles a México** con múltiples productos.
     {
       "invoiced_quantity": "100",
       "quantity_units_id": "1093",
-      "line_extension_amount": "7500.00",
+      "line_extension_amount": "31828500.00",
       "free_of_charge_indicator": false,
       "description": "TEXTILES - Tela de algodón 100%",
       "code": "TEX-001",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "75.00",
+      "price_amount": "318285.00",
       "base_quantity": "100"
     },
     {
       "invoiced_quantity": "50",
       "quantity_units_id": "1093",
-      "line_extension_amount": "5000.00",
+      "line_extension_amount": "21219000.00",
       "free_of_charge_indicator": false,
       "description": "TEXTILES - Hilo de poliéster",
       "code": "TEX-002",
       "type_item_identifications_id": "4",
       "reference_price_id": "1",
-      "price_amount": "100.00",
+      "price_amount": "424380.00",
       "base_quantity": "50"
     }
   ],
   
   "legal_monetary_totals": {
-    "line_extension_amount": "12500.00",
+    "line_extension_amount": "53047500.00",
     "tax_exclusive_amount": "0.00",
-    "tax_inclusive_amount": "12500.00",
-    "payable_amount": 12500.00
+    "tax_inclusive_amount": "53047500.00",
+    "payable_amount": 53047500.00
   }
 }
 ```
@@ -465,20 +466,20 @@ Estas validaciones son **obligatorias** para facturas de exportación:
     <small style={{color: '#6c757d'}}>El cliente debe ser de un país diferente a Colombia</small>
   </div>
   <div style={{padding: '0.75rem', backgroundColor: 'white', borderRadius: '4px', border: '1px solid #dee2e6'}}>
-    ☐ <code>identity_document_id</code> es de extranjero (10, 3, 12)<br/>
-    <small style={{color: '#6c757d'}}>Usar pasaporte, cédula extranjería o NIT extranjero</small>
+    ☐ <code>identity_document_id</code> es de extranjero (<code>9</code>, <code>2</code>, <code>10</code>, <code>11</code>)<br/>
+    <small style={{color: '#6c757d'}}>Usar Pasaporte, Cédula de Extranjería, Documento extranjero o NIT de otro país</small>
   </div>
   <div style={{padding: '0.75rem', backgroundColor: 'white', borderRadius: '4px', border: '1px solid #dee2e6'}}>
     ☐ <code>type_document_id: 8</code> (Exportación)<br/>
     <small style={{color: '#6c757d'}}>Tipo de documento específico para exportación</small>
   </div>
   <div style={{padding: '0.75rem', backgroundColor: 'white', borderRadius: '4px', border: '1px solid #dee2e6'}}>
-    ☐ <code>currency_id: 272</code> (USD) u otra moneda válida<br/>
-    <small style={{color: '#6c757d'}}>Especificar moneda extranjera correcta</small>
+    ☐ <code>currency_id: 272</code> (COP)<br/>
+    <small style={{color: '#6c757d'}}>Mantener COP en la raíz (valor por defecto) y todos los montos en pesos colombianos</small>
   </div>
   <div style={{padding: '0.75rem', backgroundColor: 'white', borderRadius: '4px', border: '1px solid #dee2e6'}}>
     ☐ <code>payment_exchange_rate</code> completado<br/>
-    <small style={{color: '#6c757d'}}>TRM del día con todos los campos requeridos</small>
+    <small style={{color: '#6c757d'}}>Divisa destino extranjera habilitada en Ajustes → Monedas (ej. 188 USD), <code>exchange_rate</code> mayor a 0 y <code>rate_date</code> (<code>base_rate</code> opcional desde API v3.7.5)</small>
   </div>
   <div style={{padding: '0.75rem', backgroundColor: 'white', borderRadius: '4px', border: '1px solid #dee2e6'}}>
     ☐ IVA = 0% (exento)<br/>
@@ -507,18 +508,25 @@ Estas validaciones son **obligatorias** para facturas de exportación:
   <strong>✅ Solución:</strong> Especifica un <code>country_id</code> válido del exterior (ej: 239 para USA)
 </div>
 
-### ❌ Error: "Currency mismatch"
+### ❌ Rechazo DIAN FAR03: "SourceCurrencyBaseRate trae valor diferente a 1.00"
 
 <div style={{backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '8px', border: '1px solid #ffc107', marginBottom: '1rem'}}>
-  <strong>❌ Causa:</strong> Moneda no coincide entre línea y totales<br/>
-  <strong>✅ Solución:</strong> Usa <code>currency_id: 272</code> (USD) en <strong>todo el documento</strong>
+  <strong>❌ Causa:</strong> Cuando el XML se emite en <code>COP</code> con conversión a moneda extranjera y <code>TargetCurrencyBaseRate = 1.00</code>, la DIAN exige la TRM en <code>SourceCurrencyBaseRate</code> (rechaza <code>0</code> y <code>1.00</code>, especialmente en exportación tipo <code>02</code>).<br/>
+  <strong>✅ Solución:</strong> Desde <strong>API v3.7.5</strong> el backend asigna automáticamente <code>exchange_rate</code> en ese nodo. En versiones previas o por compatibilidad, envíe <code>base_rate</code> dentro de <code>payment_exchange_rate</code> con exactamente el mismo valor de <code>exchange_rate</code>.
+</div>
+
+### ❌ Rechazo DIAN FAD15a: "Código de divisa inválido" (o Source/Target COP)
+
+<div style={{backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '8px', border: '1px solid #ffc107', marginBottom: '1rem'}}>
+  <strong>❌ Causa:</strong> Se envió <code>188</code> (USD) en el <code>currency_id</code> raíz y/o <code>272</code> (COP) dentro de <code>payment_exchange_rate.currency_id</code>.<br/>
+  <strong>✅ Solución:</strong> Use <code>currency_id: 272</code> (<strong>COP</strong>) con importes en pesos colombianos en la raíz y coloque la divisa extranjera (ej. <code>188</code> para USD) en <code>payment_exchange_rate.currency_id</code>.
 </div>
 
 ### ❌ Error: "Exchange rate required"
 
 <div style={{backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '8px', border: '1px solid #ffc107', marginBottom: '1rem'}}>
-  <strong>❌ Causa:</strong> <code>payment_exchange_rate</code> no está definido<br/>
-  <strong>✅ Solución:</strong> Añade <code>payment_exchange_rate</code> con TRM del día
+  <strong>❌ Causa:</strong> <code>payment_exchange_rate</code> no está definido o <code>exchange_rate</code> no es mayor a 0.<br/>
+  <strong>✅ Solución:</strong> Añade <code>payment_exchange_rate</code> con <code>exchange_rate</code> mayor a 0, <code>rate_date</code> (<code>YYYY-MM-DD</code>) y <code>currency_id</code> de la divisa destino habilitada en Ajustes → Monedas.
 </div>
 
 ### ❌ Error: "Tax not allowed for exports"

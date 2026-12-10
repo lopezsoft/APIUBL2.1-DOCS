@@ -2,7 +2,7 @@
 
 > Flujos OAuth2 y Personal Access Tokens (PAT), separación de cuentas Sandbox vs Producción, verificación de correo y Magic Values.
 
-- **Versión API:** v3.12.0
+- **Versión API:** v3.12.1
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/quickstart-auth-sandbox.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

@@ -1,4 +1,4 @@
-# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.12.0)
+# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.12.1)
 
 Plataforma oficial de documentación técnica y Developer Hub para **MATIAS API v3.0.2 (Anexo Técnico DIAN 1.9 / UBL 2.1)**, optimizada para desarrolladores y agentes de Inteligencia Artificial (**Claude Code, Cursor, Antigravity, GitHub Copilot y Windsurf**).
 
@@ -18,6 +18,11 @@ npm run serve
 ```
 
 ---
+
+## ✨ Novedades v3.12.1
+
+- **Alineación completa de moneda, exportación y reglas DIAN `FAR03`/`FAD15a` con API `v3.7.5`:** Corregido el contrato en `billing-fields.md`, ejemplos JSON (`invoice-exportation.md`, `USD-invoice-exportation.md`, `USD-invoice.md`, `EURO-invoice.md`), `export-scenarios.md`, `common-errors.md`, FAQ de portada y plugin `llms-txt` (`currency_id: 272` COP e importes en COP, divisa destino `188`/`213` en `payment_exchange_rate`, `base_rate` opcional igual a `exchange_rate`, y tablas reales de monedas e `identity_document_id`).
+- **Artefactos AI & Build (`static/ai/*`, `llms.txt`):** Regenerados y sincronizados a `v3.12.1`.
 
 ## ✨ Novedades v3.12.0
 

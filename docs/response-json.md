@@ -74,7 +74,7 @@ La emisión es síncrona: responde **HTTP 200** con el resultado de la DIAN. El 
    - `success: true` ➔ ✅ Operación completada
    - `success: false` ➔ ❌ Fallo en validación, datos o procesamiento
 3. **Paso 3: `response.IsValid` y `StatusCode` DIAN**
-   - `IsValid: "true"` y `StatusCode: "00"` ➔ ✅ Autorizado por la DIAN
+   - `IsValid: "true"` y `StatusCode: "00"` ➔ ✅ Autorizado por la DIAN (puede incluir alertas informativas `Regla: ..., Notificación: ...` en `response.ErrorMessage.string`, especialmente al probar en el [Validador Técnico DIAN del Sandbox](/docs/sandbox/dian-validator))
    - `IsValid: "false"` ➔ ❌ Rechazado por la DIAN (detalle en `response.ErrorMessage`)
    - `StatusCode: "98"` ➔ ⏳ En procesamiento en la DIAN
 4. **Paso 4: `warnings`**

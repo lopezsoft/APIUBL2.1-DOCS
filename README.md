@@ -1,4 +1,4 @@
-# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.12.1)
+# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.13.0)
 
 Plataforma oficial de documentación técnica y Developer Hub para **MATIAS API v3.0.2 (Anexo Técnico DIAN 1.9 / UBL 2.1)**, optimizada para desarrolladores y agentes de Inteligencia Artificial (**Claude Code, Cursor, Antigravity, GitHub Copilot y Windsurf**).
 
@@ -18,6 +18,12 @@ npm run serve
 ```
 
 ---
+
+## ✨ Novedades v3.13.0
+
+- **Validador Técnico DIAN UBL 2.1 nativo en Sandbox (`docs/sandbox/dian-validator.md`, `sidebars.ts`, alineado con backend `v3.8.0`):** Documentación integral de la validación real del XML firmado contra esquemas XSD oficiales (`UBL-*-2.1.xsd`) y reglas del Anexo Técnico 1.9, DS (`05`/`95`), POS (`20`, tope 5 UVT), Nómina (`102`/`103`) y RADIAN (`030`–`034`), diferenciando **Rechazos (`99`)** de **Notificaciones (`00`)** e incorporando los modos `X-Sandbox-Validation-Mode: strict | relaxed | off` y precedencia con `X-Sandbox-Force-Status`.
+- **Sincronización Sandbox, Consultas, RADIAN y OpenAPI Público (`static/openapi.json`, `docs/sandbox/*`, `docs/endpoints/*`, `docs/response-json.md`):** Actualizadas guías de Sandbox, comportamiento consistente de `POST /status/document/{trackId}`, notas de validación RADIAN y especificación pública OpenAPI (`192 operaciones públicas`) con los nuevos headers de Sandbox.
+- **Artefactos AI Hub & Build (`static/ai/*`, `llms.txt`):** Actualizado `plugins/llms-txt/index.js` (inclusión de `sandbox/dian-validator` en `quickstart-auth-sandbox` e instrucciones `SKILL.md`) y regenerados mediante `npm run build` sincronizados a `v3.13.0`.
 
 ## ✨ Novedades v3.12.1
 

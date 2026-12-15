@@ -771,6 +771,7 @@ La respuesta de la DIAN llega en `response`, ya extraída del sobre SOAP (sin `E
 <summary>📌 Reglas de <code>is_valid</code></summary>
 
 - `is_valid` es `1` solo si la DIAN responde `IsValid: "true"` con `StatusCode: "00"`, el CUFE/CUDE de la respuesta coincide con el `trackId` consultado (o la DIAN no lo devuelve) y el documento conserva ese CUFE/CUDE.
+- En **Sandbox**, la respuesta refleja fielmente el estado real del documento tras el validador técnico local: si fue autorizado retorna `StatusCode: "00"` e `is_valid: 1`; si fue rechazado retorna el rechazo guardado (`StatusCode: "99"`, `IsValid: "false"`) y nunca lo marca como autorizado.
 - Si la DIAN responde la regla 90 ("documento procesado anteriormente"), `is_valid` es `0`.
 - Un documento ya validado **nunca se degrada**: si la DIAN no lo confirma en esta consulta, la respuesta trae `is_valid: 0` pero el documento sigue registrado como validado.
 

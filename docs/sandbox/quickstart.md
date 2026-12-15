@@ -395,12 +395,18 @@ curl -X GET {{SANDBOX_URL}}/events/status/{trackId} \
 
 ---
 
-## 5. Simulación de Errores y Validaciones
+## 5. Validación DIAN y Simulación de Errores
 
-El sandbox te permite forzar respuestas y escenarios de error en **cualquier** endpoint de documentos mediante la cabecera HTTP `X-Sandbox-Force-Status`:
+Sin cabeceras especiales, el Sandbox ejecuta automáticamente el **[Validador Técnico DIAN](./dian-validator.md)** sobre el **XML firmado real** generado por la API (esquemas XSD UBL 2.1, aritmética de líneas y totales, tarifas tributarias, DV de NIT, DANE, POS 5 UVT, Nómina y eventos RADIAN). Puedes ajustar la exigencia con `X-Sandbox-Validation-Mode` (`strict` | `relaxed` | `off`) o forzar escenarios específicos con **`X-Sandbox-Force-Status`**:
 
 ```bash
-# Simular documento rechazado por reglas de validación DIAN
+# Validar de forma permisiva: degrada rechazos de negocio a Notificación (00)
+curl -X POST {{SANDBOX_URL}}/invoice \
+  -H "Authorization: Bearer {tu_token}" \
+  -H "X-Sandbox-Validation-Mode: relaxed" \
+  -d @tu-factura.json
+
+# Forzar documento rechazado mediante Magic Value (tiene prioridad sobre el validador)
 curl -X POST {{SANDBOX_URL}}/invoice \
   -H "Authorization: Bearer {tu_token}" \
   -H "X-Sandbox-Force-Status: ERROR_REJECTED" \
@@ -414,10 +420,10 @@ curl -X POST {{SANDBOX_URL}}/ep/payroll \
 ```
 
 :::warning 🛡️ Aislamiento del Entorno
-La cabecera `X-Sandbox-Force-Status` **solo es procesada en el sandbox**. En producción, esta cabecera es ignorada por motivos de seguridad e integridad tributaria.
+Las cabeceras `X-Sandbox-Validation-Mode` y `X-Sandbox-Force-Status` **solo son procesadas en el sandbox**. En producción son ignoradas por motivos de seguridad e integridad tributaria.
 :::
 
-Consulta el catálogo completo de cabeceras en la guía de [Magic Values](./magic-values.md).
+Consulta el detalle de reglas en el [Validador Técnico DIAN](./dian-validator.md) y el catálogo de cabeceras forzadas en [Magic Values](./magic-values.md).
 
 ---
 
@@ -478,7 +484,7 @@ El sandbox ofrece paridad funcional total con el entorno de producción para los
 | `/events/reception-people/{uuid}` | `PUT` · `DELETE` | Actualizar o eliminar una persona de recepción |
 | `/events/reception-people/{uuid}/default` | `POST` | Marcar una persona de recepción como la de por defecto |
 | `/status/zip/{trackId}` | `POST` | ⚠️ **Bloqueado en Sandbox (`403 NOT_AVAILABLE_IN_SANDBOX`)**: consulta ZIP directo a DIAN solo aplica en Producción |
-| `/status/document/{trackId}` | `POST` | Consultar estado del documento |
+| `/status/document/{trackId}` | `POST` | Consultar estado real registrado en Sandbox (`00` autorizado o `99` si fue rechazado) |
 | `/documents/{uuid}/files` | `GET` | Obtener archivos asociados (PDF, XML, ApplicationResponse) |
 
 ### 🚫 Endpoints no disponibles en Sandbox (HTTP 403) {#no-disponibles-sandbox}
@@ -516,7 +522,7 @@ En Sandbox la empresa firma con el certificado de pruebas (`DummyCertificate`) y
 |:---|:---|:---|
 | **Cuentas y Acceso** | Requiere contrato comercial activo; credenciales emitidas en producción | **100% Gratuito y sin contrato**; cuenta independiente creada en Sandbox |
 | **Dominio API** | `{{url}}` (URL entregada al contratar el servicio) | `{{SANDBOX_URL}}` (`https://sandbox-api.matias-api.com/api/ubl2.1`) |
-| **Transmisión DIAN** | Transmisión SOAP en tiempo real a los servidores de la DIAN | Respuestas DIAN simuladas y mockeadas automáticamente |
+| **Transmisión DIAN** | Transmisión SOAP en tiempo real a los servidores de la DIAN | Validación técnica DIAN UBL 2.1 local sobre el XML firmado (sin envío fiscal a la DIAN) |
 | **Firma Digital** | Certificado digital de firma emitido por entidad de certificación (ONAC) | Certificado digital de prueba (*Test Cert*) asignado automáticamente |
 | **Persistencia** | Datos persistidos en base de datos de producción | Aislamiento completo de base de datos |
 | **Autenticación** | JWT estándar | JWT estándar con credenciales de Sandbox |
@@ -527,6 +533,7 @@ En Sandbox la empresa firma con el certificado de pruebas (`DummyCertificate`) y
 
 ## 🚀 Próximos Pasos
 
+* [Validador Técnico DIAN](./dian-validator.md) — Reglas XSD y del Anexo Técnico evaluadas sobre tu XML en Sandbox (`strict`, `relaxed`, `off`).
 * [Magic Values](./magic-values.md) — Conoce todas las cabeceras para simular errores y respuestas DIAN.
 * [Certificado de Prueba](./test-cert.md) — Especificaciones del certificado digital de pruebas.
 * [Colección Postman](./postman.md) — Descarga la colección oficial para importar en Postman / Insomnia.

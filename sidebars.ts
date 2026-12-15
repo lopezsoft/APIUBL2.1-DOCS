@@ -18,10 +18,11 @@ const sidebars: SidebarsConfig = {
             type: 'generated-index',
             slug: '/sandbox',
             title: 'Sandbox de Pruebas',
-            description: 'Ambiente de pruebas gratuito para integradores — mismos endpoints, respuestas simuladas de la DIAN.',
+            description: 'Ambiente de pruebas gratuito para integradores — validador técnico DIAN UBL 2.1 local y respuestas simuladas fieles a la DIAN.',
           },
           items: [
             'sandbox/quickstart',
+            'sandbox/dian-validator',
             'sandbox/magic-values',
             'sandbox/test-cert',
             'sandbox/postman',

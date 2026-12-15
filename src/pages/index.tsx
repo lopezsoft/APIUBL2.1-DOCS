@@ -45,7 +45,7 @@ const QUICK_SEARCH_CHIPS = [
 
 function HomepageHero() {
   const { siteConfig } = useDocusaurusContext();
-  const version = String(siteConfig.customFields?.version ?? '3.12.0');
+  const version = String(siteConfig.customFields?.version ?? '3.13.0');
 
   return (
     <header className={styles.hero}>
@@ -121,7 +121,7 @@ function HomepageHero() {
 /* ───── Stats Strip ───── */
 function StatsStrip() {
   const { siteConfig } = useDocusaurusContext();
-  const version = String(siteConfig.customFields?.version ?? '3.12.0');
+  const version = String(siteConfig.customFields?.version ?? '3.13.0');
 
   const stats = [
     { value: '22', label: 'Módulos de Endpoints' },

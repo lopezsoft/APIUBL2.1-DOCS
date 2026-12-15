@@ -7,11 +7,12 @@ description: Experto en integración con MATIAS API UBL 2.1 para Facturación El
 
 Este Skill dota a tu agente de IA del conocimiento técnico, reglas de negocio DIAN (UBL 2.1) y contratos oficiales de **MATIAS API**.
 
-## Arquitectura y Entornos de MATIAS API (v3.12.1)
+## Arquitectura y Entornos de MATIAS API (v3.13.0)
 
 - **Sandbox (Pruebas gratuitas, sin envío real a la DIAN):**
   - Base URL API: `https://sandbox-api.matias-api.com/api/ubl2.1`
   - Portal Web Sandbox: `https://sandbox-auth.matias-api.com/`
+  - Validación técnica DIAN UBL 2.1 local (`X-Sandbox-Validation-Mode`: `strict` por defecto, `relaxed` u `off`). El header `X-Sandbox-Force-Status` (Magic Values) tiene prioridad cuando se necesita simular un código específico.
 - **Producción (Requiere contrato activo, certificado digital y resoluciones DIAN):**
   - Base URL API: entregada al contratar el servicio (representada como `{{url}}` o `{{URL}}`).
 - **Regla Crítica de Cuentas Separadas:** Las credenciales de Producción **NO** funcionan en Sandbox y viceversa. Cada entorno requiere su propio registro y verificación de correo electrónico.

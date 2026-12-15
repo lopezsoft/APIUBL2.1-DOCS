@@ -2,7 +2,7 @@
 
 > Acuse de recibo, recibo del bien, aceptación expresa/tácita, rechazo, envío masivo asíncrono (API Bulk), Webhooks HMAC y consultas DIAN.
 
-- **Versión API:** v3.12.1
+- **Versión API:** v3.13.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/radian-bulk-webhooks.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -1235,6 +1235,7 @@ La respuesta de la DIAN llega en `response`, ya extraída del sobre SOAP (sin `E
 **📌 Reglas de `is_valid`**
 
 - `is_valid` es `1` solo si la DIAN responde `IsValid: "true"` con `StatusCode: "00"`, el CUFE/CUDE de la respuesta coincide con el `trackId` consultado (o la DIAN no lo devuelve) y el documento conserva ese CUFE/CUDE.
+- En **Sandbox**, la respuesta refleja fielmente el estado real del documento tras el validador técnico local: si fue autorizado retorna `StatusCode: "00"` e `is_valid: 1`; si fue rechazado retorna el rechazo guardado (`StatusCode: "99"`, `IsValid: "false"`) y nunca lo marca como autorizado.
 - Si la DIAN responde la regla 90 ("documento procesado anteriormente"), `is_valid` es `0`.
 - Un documento ya validado **nunca se degrada**: si la DIAN no lo confirma en esta consulta, la respuesta trae `is_valid: 0` pero el documento sigue registrado como validado.
 
@@ -3305,6 +3306,7 @@ Todos los eventos se envían al mismo endpoint. El tipo de evento se determina p
 * **Sin importación previa:** si la empresa no tiene recepción para ese CUFE/CUDE, la API descarga el documento de la DIAN verificando el NIT del adquiriente (anti-IDOR) y admite tipos `01`–`04` y `91`–`92`; luego aplica la regla de crédito: contado o nota responden `400` con el motivo. Sin medio de pago en el XML se asume contado.
 * **Sin duplicados:** si el documento ya tiene un evento de ese tipo (en cualquier numeración), se reutiliza. Se reenvía un evento `PENDING`, `REJECTED`, `CANCELLED` o `UNKNOWN`; nunca uno `ACCEPTED`. 🆕 Si el evento reutilizado se creó con una numeración distinta de la vigente, al reenviarlo (aquí o con [`/send-bulk`](https://docs.matias-api.com/docs/endpoints/events-radian#envio-en-bloque)) pasa a la numeración activa de eventos y toma su siguiente número, así que cambia el número del evento en el detalle de la recepción. Si ya está en la numeración vigente, conserva su número.
 * **Sale también en modo manual.**
+* **Validación en Sandbox:** el `ApplicationResponse` XML firmado se valida localmente frente al esquema UBL 2.1 (`UBL-ApplicationResponse-2.1.xsd`) y las reglas RADIAN (`AAH01`, `AAH09`, `AAH10` en `030`/`032`, `AAH11` en `031`), controlable mediante la cabecera `X-Sandbox-Validation-Mode: strict | relaxed | off` (ver [Validador Técnico DIAN](https://docs.matias-api.com/docs/sandbox/dian-validator.md)).
 * Si otro proceso (envío automático, envío en bloque u otra petición) está transmitiendo el mismo evento, responde `409`: no se envía en paralelo ni se cobra dos veces. Si ese envío falla, puedes reintentar.
 :::
 
@@ -3628,7 +3630,7 @@ Permite al **emisor/facturador** emitir el evento **`034` (Aceptación Tácita)*
 1. La factura pertenece a la empresa, es a crédito (`PaymentMeans/ID = 2`) y está autorizada por la DIAN.
 2. Existen eventos `030` y `032`, sin `031` (`LGC04`), ni `033`/`034` previos (`LGC05`, `LGC01`/`LGC20`).
 3. Han transcurrido **estrictamente más de 3 días hábiles colombianos** desde el evento `032` (`LGC14`, `DC24e`).
-4. La API arma el `ApplicationResponse` con `SenderParty` = Emisor (`AAF01e`), `ReceiverParty` = **DIAN (`800197268-4`, `TaxScheme 01/IVA`)**, nota juramentada obligatoria (`AAD11a`, autogenerada si no se envía `notes`) y sin `IssuerParty/Person`.
+4. La API arma el `ApplicationResponse` con `SenderParty` = Emisor (`AAF01e`), `ReceiverParty` = **DIAN (`800197268-4`, `TaxScheme 01/IVA`)**, nota juramentada obligatoria (`AAD11a`, autogenerada si no se envía `notes`) y sin `IssuerParty/Person`. En **Sandbox**, el XML resultante pasa además por el validador UBL 2.1 (`AAG01e`, `AAG02`, `AAH01`, `AAH09`), configurable con `X-Sandbox-Validation-Mode`.
 
 **Body (JSON — todos los campos son opcionales):**
 

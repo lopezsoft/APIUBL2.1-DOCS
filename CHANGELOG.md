@@ -4,6 +4,18 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.13.0] - 2026-12-15
+
+### Añadido
+* **Guía oficial del Validador Técnico DIAN en Sandbox (`docs/sandbox/dian-validator.md`, `sidebars.ts`):** documentación completa del motor nativo alineado con backend `v3.8.0`: validación XSD UBL 2.1 (`FAD06`) y reglas del Anexo Técnico 1.9, DS (`05`/`95`), POS (`20`, tope 5 UVT), Nómina (`102`/`103`) y Eventos RADIAN (`030`–`034`); distinción entre **Rechazos (`StatusCode: "99"`, `IsValid: "false"`)** y **Notificaciones (`StatusCode: "00"`, `IsValid: "true"` con alertas en `ErrorMessage.string`)**; control por petición con `X-Sandbox-Validation-Mode: strict | relaxed | off`; precedencia con `X-Sandbox-Force-Status` y matriz de alcance Sandbox vs Producción.
+
+### Modificado
+* **Especificación OpenAPI pública (`static/openapi.json`):** sincronizada con el Swagger generado por `apidian/backend` (`192 operaciones públicas`), exponiendo los headers opcionales `X-Sandbox-Validation-Mode` (`strict` | `relaxed` | `off`) y `X-Sandbox-Force-Status` en endpoints de emisión/nómina, `X-Sandbox-Validation-Mode` en eventos RADIAN, y descripciones actualizadas de Sandbox y `/status/document/{trackId}`.
+* **Páginas del Sandbox, consultas, RADIAN y respuestas (`docs/sandbox/quickstart.md`, `magic-values.md`, `test-cert.md`, `postman.md`, `docs/endpoints/06-queries-status.md`, `07-events-radian.md`, `docs/response-json.md`):** actualizado el flujo por defecto del Sandbox con validación DIAN estricta, consistencia de `POST /status/document/{trackId}` (`00` vs `99`), validación `ApplicationResponse` en RADIAN y soporte de notificaciones en `IsValid: "true"`.
+* **AI Hub y build (`plugins/llms-txt/index.js`, `static/ai/*`, `llms.txt`):** agregada `sandbox/dian-validator` al pack `quickstart-auth-sandbox`, documentado `X-Sandbox-Validation-Mode` en `SKILL.md`/reglas IDE y regenerados todos los artefactos vía `npm run build` sincronizados a `v3.13.0`.
+
+---
+
 ## [3.12.1] - 2026-12-09
 
 ### Corregido

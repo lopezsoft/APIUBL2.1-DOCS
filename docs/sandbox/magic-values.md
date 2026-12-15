@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 3
 title: Magic Values
 description: 32 valores de simulación para probar diferentes respuestas de la DIAN en el sandbox.
 ---
@@ -70,8 +70,8 @@ curl -X POST {{SANDBOX_URL}}/ep/payroll \
   -d @payroll.json
 ```
 
-:::tip Comportamiento por Defecto (Happy Path)
-Si no se envía la cabecera `X-Sandbox-Force-Status`, el sandbox valida la sintaxis básica y devuelve automáticamente un estado `ACCEPTED` (aprobado por DIAN con código `00`).
+:::tip Comportamiento por Defecto (Validador Técnico DIAN)
+Si no se envía la cabecera `X-Sandbox-Force-Status`, el sandbox ejecuta el **[Validador Técnico DIAN](./dian-validator.md)** sobre el XML firmado real (en modo `strict` por defecto): devuelve `ACCEPTED` (`00`) si cumple el esquema XSD y reglas del Anexo Técnico, autoriza con alertas si solo hay `Notificación`, o rechaza con `StatusCode: "99"` si detecta incumplimientos. Puedes ajustar la severidad con `X-Sandbox-Validation-Mode: strict | relaxed | off`.
 :::
 
 ---
@@ -282,4 +282,4 @@ La respuesta aceptada tiene la misma estructura que en producción (sin objeto `
 
 * **Aislamiento Estricto:** Los magic values **solo se evalúan** en el entorno sandbox (`{{SANDBOX_URL}}`). En producción, la cabecera `X-Sandbox-Force-Status` es descartada silenciosamente.
 * **Sin Contaminación de Payload:** No necesitas modificar el JSON del documento para probar errores; toda la simulación se controla mediante la cabecera HTTP.
-* **Eventos RADIAN:** Los endpoints de eventos RADIAN (`/events/*`) no requieren magic values; sus llamadas SOAP (`SendEvent`, `GetStatusEvents`, `GetXmlByDocumentKey`) son simuladas automáticamente devolviendo `ACCEPTED`.
+* **Eventos RADIAN:** Los endpoints de eventos RADIAN (`/events/send/{trackId}` y `/events/tacit-acceptance/{trackId}`) no requieren magic values; el XML `ApplicationResponse` firmado se valida localmente con el [Validador Técnico DIAN](./dian-validator.md) (salvo que envíes `X-Sandbox-Validation-Mode: off`).

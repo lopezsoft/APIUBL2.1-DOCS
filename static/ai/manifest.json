@@ -1,7 +1,7 @@
 {
   "name": "MATIAS API UBL 2.1 — AI & Developer Context Kit",
-  "version": "3.12.1",
-  "generatedAt": "2026-12-10T04:36:05.474Z",
+  "version": "3.13.0",
+  "generatedAt": "2026-12-15T18:28:41.339Z",
   "resources": {
     "llmsIndex": "https://docs.matias-api.com/llms.txt",
     "llmsFull": "https://docs.matias-api.com/llms-full.txt",
@@ -19,9 +19,9 @@
       "id": "quickstart-auth-sandbox",
       "title": "Inicio Rápido, Autenticación y Sandbox",
       "category": "Fundamentos",
-      "description": "Flujos OAuth2 y Personal Access Tokens (PAT), separación de cuentas Sandbox vs Producción, verificación de correo y Magic Values.",
+      "description": "Flujos OAuth2 y Personal Access Tokens (PAT), separación de cuentas Sandbox vs Producción, verificación de correo, Validador Técnico DIAN y Magic Values.",
       "url": "https://docs.matias-api.com/ai/packs/quickstart-auth-sandbox.md",
-      "docCount": 6
+      "docCount": 7
     },
     {
       "id": "invoicing-pos-notes",

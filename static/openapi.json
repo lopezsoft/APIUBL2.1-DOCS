@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "MATIAS API — Facturación Electrónica DIAN (UBL 2.1)",
-    "description": "API RESTful para la generación, gestión y consulta de documentos electrónicos en Colombia. Integración completa con DIAN, soporte para facturas, notas crédito, notas débito, documentos soporte y nómina electrónica. Compatible con UBL 2.1.",
+    "description": "API RESTful para la generación, gestión y consulta de documentos electrónicos en Colombia. Integración completa con DIAN, soporte para facturas, notas crédito, notas débito, documentos soporte, POS, nómina electrónica y eventos RADIAN (UBL 2.1). En Sandbox incorpora un validador técnico local DIAN UBL 2.1 (`X-Sandbox-Validation-Mode`: `strict` | `relaxed` | `off`) y simulación mediante Magic Values (`X-Sandbox-Force-Status`).",
     "termsOfService": "https://matias-api.com/terminos/",
     "contact": {
       "name": "Soporte Técnico MATIAS",
@@ -178,7 +178,8 @@
                 "PROCESSING",
                 "COMPLETED",
                 "PARTIAL",
-                "FAILED"
+                "FAILED",
+                "CANCELLED"
               ]
             }
           },
@@ -249,6 +250,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
+          "403": {
+            "description": "Sin permisos sobre la empresa solicitada o token con scope restringido"
+          },
+          "422": {
+            "description": "Parámetros de filtro o paginación inválidos"
           }
         },
         "security": [
@@ -343,6 +353,15 @@
         "responses": {
           "201": {
             "description": "Lote aceptado para procesamiento asíncrono (también en un replay idempotente, con el lote original)",
+            "headers": {
+              "Location": {
+                "description": "URL absoluta del recurso de estado del lote",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -350,6 +369,10 @@
                     "success": {
                       "type": "boolean",
                       "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lote aceptado para procesamiento asíncrono."
                     },
                     "batch_id": {
                       "type": "string",
@@ -409,6 +432,9 @@
               }
             }
           },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
           "402": {
             "description": "Membresía sin cupo, o cuota insuficiente para el lote completo (descuenta los documentos pendientes de lotes anteriores). En el control inicial trae {success:false, message[, requested]}; si la cuota se agota al admitir el lote, trae solo {message}.",
             "content": {
@@ -433,6 +459,9 @@
               }
             }
           },
+          "403": {
+            "description": "Sin permisos sobre la empresa solicitada o token con scope restringido"
+          },
           "409": {
             "description": "Idempotency-Key reutilizado con payload distinto. Solo trae {message}.",
             "content": {
@@ -450,7 +479,6 @@
             }
           },
           "413": {
-            "description": "El lote excede el máximo permitido para la suscripción (se valida antes que el esquema)",
             "content": {
               "application/json": {
                 "schema": {
@@ -465,15 +493,23 @@
                     },
                     "max_items": {
                       "type": "integer",
-                      "example": 50
+                      "example": 50,
+                      "nullable": true
                     },
                     "received": {
                       "type": "integer",
-                      "example": 75
+                      "example": 75,
+                      "nullable": true
+                    },
+                    "max_body_size_mb": {
+                      "type": "number",
+                      "example": 5,
+                      "nullable": true
                     },
                     "upgrade_url": {
                       "type": "string",
-                      "example": "https://api.example.com/upgrade"
+                      "example": "https://api.example.com/upgrade",
+                      "nullable": true
                     }
                   },
                   "type": "object"
@@ -504,7 +540,7 @@
             "description": "Tres causas: (1) rate limit por minuto, contado por usuario y por empresa (varios usuarios de la empresa comparten el cupo); en FREE responde {success:false, message, upgrade_url} sin Retry-After. (2) La empresa superaría el máximo de documentos en proceso (QUEUED/PROCESSING). (3) Otro lote de la misma empresa está en admisión. En (2) y (3) solo trae {message}. Reintente tras Retry-After con el mismo Idempotency-Key.",
             "headers": {
               "Retry-After": {
-                "description": "Segundos a esperar antes de reintentar (ausente en el 429 del plan FREE)",
+                "description": "Segundos a esperar antes de reintentar",
                 "schema": {
                   "type": "integer"
                 }
@@ -569,10 +605,29 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkBatchResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BulkBatchResponse"
+                    },
+                    {
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             }
+          },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
+          "403": {
+            "description": "Sin permisos sobre la empresa solicitada o token con scope restringido"
           },
           "404": {
             "description": "Lote no encontrado o no pertenece a la compañía"
@@ -707,8 +762,17 @@
               }
             }
           },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
+          "403": {
+            "description": "Sin permisos sobre la empresa solicitada o token con scope restringido"
+          },
           "404": {
             "description": "Lote no encontrado"
+          },
+          "422": {
+            "description": "Parámetros de filtro o paginación inválidos"
           }
         },
         "security": [
@@ -836,6 +900,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -894,6 +984,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -944,6 +1060,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -996,6 +1138,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1046,6 +1214,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1098,6 +1292,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1139,6 +1359,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1202,6 +1448,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1256,6 +1528,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1312,6 +1610,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1367,6 +1691,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1421,6 +1771,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1483,6 +1859,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1551,6 +1953,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1621,6 +2049,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1688,6 +2142,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -1757,6 +2237,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1817,6 +2323,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "requestBody": {
@@ -1876,6 +2408,32 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
             }
           }
         ],
@@ -2878,6 +3436,7 @@
           "Estado de Documentos"
         ],
         "summary": "Obtener el estado de un documento electrónico",
+        "description": "Consulta en tiempo real el estado del documento frente a la DIAN por CUFE/CUDE/CUNE. En Sandbox conserva el estado real registrado tras la validación: `StatusCode` 00 si fue autorizado o `StatusCode` 99 con los hallazgos DIAN si fue rechazado (sin marcar falsamente como autorizados los documentos rechazados).",
         "operationId": "d9a504546d09400ce31b9a7e06ab6da5",
         "parameters": [
           {
@@ -7463,6 +8022,32 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
+          },
+          {
+            "name": "X-Sandbox-Force-Status",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Magic Value opcional para forzar una respuesta DIAN simulada (por ejemplo `ERROR_REJECTED`, `ERROR_DUPLICATE`, `ERROR_500`, `ERROR_TIMEOUT`, `ERROR_POS_CUDE_INVALID`). Tiene prioridad sobre `X-Sandbox-Validation-Mode`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "ERROR_REJECTED"
+            }
           }
         ],
         "responses": {
@@ -7922,6 +8507,22 @@
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
             }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
+            }
           }
         ],
         "requestBody": {
@@ -8009,6 +8610,22 @@
               "type": "string",
               "format": "uuid",
               "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          },
+          {
+            "name": "X-Sandbox-Validation-Mode",
+            "in": "header",
+            "description": "Solo en Sandbox (ignorado en producción). Controla el validador técnico DIAN UBL 2.1 sobre el XML firmado: `strict` (defecto, rechaza con StatusCode 99 ante errores DIAN), `relaxed` (degrada errores de negocio a Notificación con StatusCode 00 salvo XML/ZIP corrupto) u `off` (omite la validación XML).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "strict",
+              "enum": [
+                "strict",
+                "relaxed",
+                "off"
+              ],
+              "example": "strict"
             }
           }
         ],
@@ -11576,6 +12193,33 @@
         }
       }
     },
+    "/api/ubl2.1/health/collection-concepts": {
+      "get": {
+        "tags": [
+          "Tablas Maestras"
+        ],
+        "summary": "Obtener conceptos de recaudo del sector salud (SISPRO conceptoRecaudo)",
+        "operationId": "3808b519c5638908fb1012dff56df30f",
+        "parameters": [
+          {
+            "name": "client_uuid",
+            "in": "query",
+            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conceptos de recaudo salud (01 a 05)"
+          }
+        }
+      }
+    },
     "/api/ubl2.1/discount-codes": {
       "get": {
         "tags": [
@@ -13361,25 +14005,24 @@
         "tags": [
           "Company Templates"
         ],
-        "summary": "Lista templates asignados a la empresa",
-        "description": "GET /api/company/templates Lista templates asignados a la empresa",
+        "summary": "Lista templates asignados a la empresa y la plantilla efectiva aplicable",
+        "description": "Devuelve las asignaciones propias de la empresa (`dataRecords`) junto con `effective_template`, que indica qué plantilla se usará realmente al generar el PDF según el orden de prioridad: 1) plantilla activa propia del cliente (`source=company`), 2) plantilla predeterminada de su Casa de Software (`source=developer`, `inherited=true`), 3) formato clásico base (`source=system_default`).",
         "operationId": "f8f74c0aa6d2052d15c43ae385765821",
         "parameters": [
           {
             "name": "client_uuid",
             "in": "query",
-            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "description": "UUID de una sub-cuenta vinculada a la Casa de Software autenticada",
             "required": false,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Lista de templates asignados",
+            "description": "Lista de templates asignados y plantilla efectiva",
             "content": {
               "application/json": {
                 "schema": {
@@ -13389,6 +14032,49 @@
                       "example": true
                     },
                     "dataRecords": {
+                      "type": "object"
+                    },
+                    "effective_template": {
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "company",
+                            "developer",
+                            "system_default"
+                          ]
+                        },
+                        "inherited": {
+                          "type": "boolean"
+                        },
+                        "inherited_by": {
+                          "type": "boolean"
+                        },
+                        "template_uuid": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "template_name": {
+                          "type": "string",
+                          "example": "Modern"
+                        },
+                        "is_classic": {
+                          "type": "boolean"
+                        },
+                        "is_custom": {
+                          "type": "boolean"
+                        },
+                        "owner_company_uuid": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "watermark": {
+                          "type": "object",
+                          "nullable": true
+                        }
+                      },
                       "type": "object"
                     }
                   },
@@ -13459,19 +14145,18 @@
         "tags": [
           "Company Templates"
         ],
-        "summary": "Asigna template a empresa",
-        "description": "POST /api/company/templates/assign Asigna template del sistema a empresa",
+        "summary": "Asigna template a empresa o sub-cuenta",
+        "description": "Si se asigna a la cuenta de una Casa de Software (`is_default=true`), todas sus sub-cuentas sin plantilla propia la heredan automáticamente como Marca Blanca. Si se envía `client_uuid` de una sub-cuenta, esa asignación individual prevalece sobre la de la Casa de Software.",
         "operationId": "cbe483110aa4eb0bdd0bac53414b0100",
         "parameters": [
           {
             "name": "client_uuid",
             "in": "query",
-            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "description": "UUID de la sub-cuenta cuando se desea sobrescribir la plantilla heredada de la Casa de Software",
             "required": false,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+              "format": "uuid"
             }
           }
         ],
@@ -13484,6 +14169,11 @@
                   "template_uuid"
                 ],
                 "properties": {
+                  "client_uuid": {
+                    "description": "Opcional: UUID de la sub-cuenta destino",
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "template_uuid": {
                     "type": "string",
                     "example": "uuid-del-template"
@@ -13549,12 +14239,11 @@
           {
             "name": "client_uuid",
             "in": "query",
-            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
+            "description": "UUID de la sub-cuenta sobre la que opera la Casa de Software",
             "required": false,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
+              "format": "uuid"
             }
           }
         ],
@@ -13620,6 +14309,212 @@
         "responses": {
           "200": {
             "description": "Template desasignado"
+          }
+        },
+        "security": [
+          {
+            "passport": []
+          }
+        ]
+      }
+    },
+    "/api/ubl2.1/company/templates/{id}/watermark": {
+      "put": {
+        "tags": [
+          "Company Templates"
+        ],
+        "summary": "Configura marca de agua de template",
+        "description": "Disponible solo en planes pagos. Si se configura en la plantilla predeterminada de una Casa de Software, sus clientes sin plantilla propia la heredan automáticamente.",
+        "operationId": "55b51639cd1973571e3a878943fd9e1c",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "client_uuid",
+            "in": "query",
+            "description": "UUID de la sub-cuenta vinculada a la Casa de Software",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "logo"
+                    ],
+                    "example": "text"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "example": "ORIGINAL",
+                    "nullable": true
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "format": "float",
+                    "maximum": 0.3,
+                    "minimum": 0.03,
+                    "example": 0.08
+                  },
+                  "rotation": {
+                    "type": "integer",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "example": -35
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "small",
+                      "medium",
+                      "large"
+                    ],
+                    "example": "medium"
+                  },
+                  "color": {
+                    "type": "string",
+                    "example": "#000000",
+                    "nullable": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Marca de agua actualizada exitosamente"
+          },
+          "403": {
+            "description": "Funcionalidad no disponible en plan FREE o acceso denegado"
+          },
+          "422": {
+            "description": "Datos de marca de agua inválidos"
+          }
+        },
+        "security": [
+          {
+            "passport": []
+          }
+        ]
+      }
+    },
+    "/api/ubl2.1/company/templates/{id}/watermark/preview": {
+      "post": {
+        "tags": [
+          "Company Templates"
+        ],
+        "summary": "Vista previa de marca de agua en template",
+        "description": "Renderiza la vista previa del template aplicando temporalmente la marca de agua enviada sin persistir cambios.",
+        "operationId": "0ca446f623c5bb2693eff751e79ead4e",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "client_uuid",
+            "in": "query",
+            "description": "UUID de la sub-cuenta vinculada a la Casa de Software",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "logo"
+                    ],
+                    "example": "text"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "example": "BORRADOR",
+                    "nullable": true
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "format": "float",
+                    "maximum": 0.3,
+                    "minimum": 0.03,
+                    "example": 0.1
+                  },
+                  "rotation": {
+                    "type": "integer",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "example": -35
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "small",
+                      "medium",
+                      "large"
+                    ],
+                    "example": "medium"
+                  },
+                  "color": {
+                    "type": "string",
+                    "example": "#000000",
+                    "nullable": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vista previa generada con marca de agua"
           }
         },
         "security": [
@@ -14464,33 +15359,6 @@
           }
         }
       }
-    },
-    "/api/ubl2.1/health/collection-concepts": {
-      "get": {
-        "tags": [
-          "Tablas Maestras"
-        ],
-        "summary": "Obtener conceptos de recaudo del sector salud (SISPRO conceptoRecaudo)",
-        "operationId": "3808b519c5638908fb1012dff56df30f",
-        "parameters": [
-          {
-            "name": "client_uuid",
-            "in": "query",
-            "description": "UUID del cliente asociado a una cuenta principal (opcional). Permite realizar procesos en nombre de cada cliente usando el token de la cuenta principal/casa de software.",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "example": "f0456784-69c4-11f1-abf9-d843ae899220"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Conceptos de recaudo salud (01 a 05)"
-          }
-        }
-      }
     }
   },
   "components": {
@@ -14530,258 +15398,6 @@
           "$ref": "#/components/schemas/AttachmentItem"
         },
         "maxItems": 4
-      },
-      "BulkDocumentItem": {
-        "description": "Documento individual dentro de un lote bulk",
-        "required": [
-          "kind",
-          "payload"
-        ],
-        "type": "object",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/UserAttachments"
-          },
-          {
-            "properties": {
-              "kind": {
-                "description": "Tipo de documento electrónico",
-                "type": "string",
-                "enum": [
-                  "invoice",
-                  "credit_note",
-                  "debit_note",
-                  "support_document",
-                  "adjustment_note",
-                  "pos_document"
-                ],
-                "example": "invoice"
-              },
-              "payload": {
-                "description": "Payload del documento. Mismo formato que el endpoint unitario correspondiente (POST /invoices, POST /credit-notes, etc.)",
-                "type": "object"
-              },
-              "uuid": {
-                "description": "UUID anti-duplicados del documento. Debe ser un UUID válido y distinto dentro del lote; tiene prioridad sobre payload.uuid. No se reutiliza: si la empresa ya emitió un documento con ese uuid, el item termina FAILED con DUPLICATE_DOCUMENT_UUID y no se emite de nuevo.",
-                "type": "string",
-                "format": "uuid",
-                "example": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-                "nullable": true
-              },
-              "client_reference": {
-                "description": "Referencia del cliente para tracking",
-                "type": "string",
-                "maxLength": 64,
-                "example": "FACT-001",
-                "nullable": true
-              },
-              "attachments": {
-                "description": "Archivos adjuntos del documento (máximo 4). Cada uno exige filename (máx. 255) y content (base64); content_type es opcional (máx. 100).",
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/AttachmentItem"
-                },
-                "maxItems": 4,
-                "nullable": true
-              }
-            },
-            "type": "object"
-          }
-        ]
-      },
-      "BulkBatchResponse": {
-        "description": "Respuesta de estado de un lote bulk",
-        "type": "object",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/UserAttachments"
-          },
-          {
-            "properties": {
-              "batch_id": {
-                "description": "Identificador único del lote",
-                "type": "string",
-                "format": "uuid"
-              },
-              "status": {
-                "description": "Estado actual del lote. Un lote cortado por stop_on_error termina en PARTIAL o FAILED; un lote FAILED o PARTIAL puede tener documentos que sí llegaron a la DIAN (REJECTED_BY_DIAN, POSSIBLY_SENT).",
-                "type": "string",
-                "enum": [
-                  "PENDING",
-                  "PROCESSING",
-                  "COMPLETED",
-                  "PARTIAL",
-                  "FAILED"
-                ]
-              },
-              "status_description": {
-                "description": "Descripción legible del estado",
-                "type": "string",
-                "example": "Completado"
-              },
-              "mode": {
-                "description": "Modo de consecutivo",
-                "type": "string",
-                "enum": [
-                  "auto-increment",
-                  "manual"
-                ]
-              },
-              "received": {
-                "description": "Total de documentos recibidos",
-                "type": "integer"
-              },
-              "succeeded": {
-                "description": "Documentos procesados exitosamente",
-                "type": "integer"
-              },
-              "failed": {
-                "description": "Documentos FAILED, REJECTED_BY_DIAN y POSSIBLY_SENT (los CANCELLED no suman aquí ni en succeeded)",
-                "type": "integer"
-              },
-              "created_at": {
-                "description": "Fecha de creación del lote",
-                "type": "string",
-                "format": "date-time"
-              },
-              "finished_at": {
-                "description": "Fecha de finalización del lote",
-                "type": "string",
-                "format": "date-time",
-                "nullable": true
-              }
-            },
-            "type": "object"
-          }
-        ]
-      },
-      "BulkBatchItemResponse": {
-        "description": "Respuesta de estado de un item individual del lote",
-        "type": "object",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/UserAttachments"
-          },
-          {
-            "properties": {
-              "item_id": {
-                "description": "Identificador único del item",
-                "type": "string",
-                "format": "uuid"
-              },
-              "index": {
-                "description": "Índice del item en el lote (0-based)",
-                "type": "integer"
-              },
-              "kind": {
-                "description": "Tipo de documento",
-                "type": "string"
-              },
-              "kind_description": {
-                "description": "Descripción del tipo",
-                "type": "string",
-                "example": "Factura electrónica"
-              },
-              "client_reference": {
-                "description": "Referencia del cliente",
-                "type": "string",
-                "nullable": true
-              },
-              "status": {
-                "description": "Estado del item. SUCCESS y REJECTED_BY_DIAN los decide la respuesta DIAN (IsValid/StatusCode), no el código HTTP; en habilitación SUCCESS significa recibido (ZipKey).",
-                "type": "string",
-                "enum": [
-                  "QUEUED",
-                  "PROCESSING",
-                  "SUCCESS",
-                  "FAILED",
-                  "REJECTED_BY_DIAN",
-                  "POSSIBLY_SENT",
-                  "CANCELLED"
-                ]
-              },
-              "status_description": {
-                "description": "Descripción legible del estado",
-                "type": "string"
-              },
-              "attempts": {
-                "description": "Número de intentos de procesamiento registrados (1 normalmente; hasta 3 con fallos transitorios)",
-                "type": "integer"
-              },
-              "error_code": {
-                "description": "Ver error.code",
-                "type": "string",
-                "nullable": true
-              },
-              "error_message": {
-                "description": "Mensaje del error (máx. 500 caracteres)",
-                "type": "string",
-                "nullable": true
-              },
-              "processed_at": {
-                "description": "Fecha de procesamiento",
-                "type": "string",
-                "format": "date-time",
-                "nullable": true
-              },
-              "document_number": {
-                "description": "Número del documento (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
-                "type": "string",
-                "nullable": true
-              },
-              "document_uuid": {
-                "description": "UUID del envío del documento; es el que se debe guardar para consultarlo",
-                "type": "string",
-                "format": "uuid",
-                "nullable": true
-              },
-              "cufe": {
-                "description": "CUFE/XmlDocumentKey del documento (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
-                "type": "string",
-                "nullable": true
-              },
-              "track_id": {
-                "description": "Track ID de la DIAN (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
-                "type": "string",
-                "nullable": true
-              },
-              "dian_response": {
-                "description": "Resumen de la respuesta DIAN: is_valid, status_code, status, errors, notifications",
-                "type": "object",
-                "nullable": true
-              },
-              "response": {
-                "description": "JSON (string) con el resumen del resultado: uuid, document_number, XmlDocumentKey, cufe, track_id, is_valid, status_code (código HTTP entero), dian_status_code (código DIAN, p. ej. '00'), dian_status, errors, notifications, warnings, http_status. Sin XML, PDF ni QR en base64 y sin la clave raw del formato anterior",
-                "type": "string",
-                "nullable": true
-              },
-              "error": {
-                "description": "Detalle del error (status FAILED, REJECTED_BY_DIAN o POSSIBLY_SENT)",
-                "properties": {
-                  "code": {
-                    "description": "FAILED: código HTTP como string ('400', '404', '409', '422'...), DUPLICATE_DOCUMENT_UUID, JOB_FAILED o STUCK. REJECTED_BY_DIAN: StatusCode de la DIAN o 'DIAN'. POSSIBLY_SENT: DOCUMENT_POSSIBLY_SENT",
-                    "type": "string"
-                  },
-                  "message": {
-                    "description": "Mensaje de error",
-                    "type": "string"
-                  }
-                },
-                "type": "object",
-                "nullable": true
-              },
-              "next_action": {
-                "description": "Solo en POSSIBLY_SENT: consultar el estado con document_uuid; no reenviar",
-                "type": "string",
-                "enum": [
-                  "CHECK_STATUS"
-                ],
-                "nullable": true
-              }
-            },
-            "type": "object"
-          }
-        ]
       },
       "Webhook": {
         "type": "object",
@@ -14963,6 +15579,270 @@
           }
         ]
       },
+      "BulkDocumentItem": {
+        "description": "Documento individual dentro de un lote bulk",
+        "required": [
+          "kind",
+          "payload"
+        ],
+        "properties": {
+          "kind": {
+            "description": "Tipo de documento electrónico",
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note",
+              "debit_note",
+              "support_document",
+              "adjustment_note",
+              "pos_document"
+            ],
+            "example": "invoice"
+          },
+          "payload": {
+            "description": "Payload del documento. Mismo formato que el endpoint unitario correspondiente (/ubl2.1/invoice, /ubl2.1/credit-note, etc.)",
+            "type": "object"
+          },
+          "uuid": {
+            "description": "UUID anti-duplicados del documento. Debe ser un UUID válido y distinto dentro del lote (también frente a payload.uuid); tiene prioridad sobre payload.uuid. No se reutiliza: si la empresa ya emitió un documento con ese uuid, el item termina FAILED con DUPLICATE_DOCUMENT_UUID y no se emite de nuevo.",
+            "type": "string",
+            "format": "uuid",
+            "example": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+            "nullable": true
+          },
+          "client_reference": {
+            "description": "Referencia del cliente para tracking",
+            "type": "string",
+            "maxLength": 64,
+            "example": "FACT-001",
+            "nullable": true
+          },
+          "attachments": {
+            "description": "Archivos adjuntos del documento (máximo 4). Cada uno exige filename (máx. 255) y content (base64); content_type es opcional (máx. 100).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentItem"
+            },
+            "maxItems": 4,
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
+      "BulkBatchResponse": {
+        "description": "Respuesta de estado de un lote bulk",
+        "properties": {
+          "batch_id": {
+            "description": "Identificador público único del lote",
+            "type": "string",
+            "format": "uuid"
+          },
+          "uuid": {
+            "description": "UUID del lote",
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Estado actual del lote. Un lote cortado por stop_on_error termina en PARTIAL o FAILED; un lote FAILED o PARTIAL puede tener documentos que sí llegaron a la DIAN (REJECTED_BY_DIAN, POSSIBLY_SENT).",
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PROCESSING",
+              "COMPLETED",
+              "PARTIAL",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "status_description": {
+            "description": "Descripción legible del estado",
+            "type": "string",
+            "example": "Completado"
+          },
+          "mode": {
+            "description": "Modo de consecutivo",
+            "type": "string",
+            "enum": [
+              "auto-increment",
+              "manual"
+            ]
+          },
+          "stop_on_error": {
+            "description": "Indica si el lote cancela los items restantes al primer fallo",
+            "type": "boolean"
+          },
+          "total_items": {
+            "description": "Total de documentos del lote",
+            "type": "integer"
+          },
+          "received": {
+            "description": "Total de documentos recibidos (alias de total_items)",
+            "type": "integer"
+          },
+          "succeeded": {
+            "description": "Documentos procesados exitosamente",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Documentos FAILED, REJECTED_BY_DIAN y POSSIBLY_SENT (los CANCELLED no suman aquí ni en succeeded)",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "Fecha de creación del lote",
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "description": "Última actualización del lote",
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finished_at": {
+            "description": "Fecha de finalización del lote",
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "items": {
+            "description": "Items del lote (solo incluido en GET /bulk/documents/{batchId})",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkBatchItemResponse"
+            },
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
+      "BulkBatchItemResponse": {
+        "description": "Respuesta de estado de un item individual del lote",
+        "properties": {
+          "item_id": {
+            "description": "Identificador único del item",
+            "type": "string",
+            "format": "uuid"
+          },
+          "index": {
+            "description": "Índice del item en el lote (0-based)",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "Tipo de documento",
+            "type": "string"
+          },
+          "kind_description": {
+            "description": "Descripción del tipo",
+            "type": "string",
+            "example": "Factura electrónica"
+          },
+          "client_reference": {
+            "description": "Referencia del cliente",
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "description": "Estado del item. SUCCESS y REJECTED_BY_DIAN los decide la respuesta DIAN (IsValid/StatusCode), no el código HTTP; en habilitación SUCCESS significa recibido (ZipKey).",
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PROCESSING",
+              "SUCCESS",
+              "FAILED",
+              "REJECTED_BY_DIAN",
+              "POSSIBLY_SENT",
+              "CANCELLED"
+            ]
+          },
+          "status_description": {
+            "description": "Descripción legible del estado",
+            "type": "string"
+          },
+          "attempts": {
+            "description": "Número de intentos de procesamiento registrados (1 normalmente; hasta 3 con fallos transitorios)",
+            "type": "integer"
+          },
+          "error_code": {
+            "description": "Ver error.code",
+            "type": "string",
+            "nullable": true
+          },
+          "error_message": {
+            "description": "Mensaje del error (máx. 500 caracteres)",
+            "type": "string",
+            "nullable": true
+          },
+          "processed_at": {
+            "description": "Fecha de procesamiento",
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "document_number": {
+            "description": "Número del documento (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
+            "type": "string",
+            "nullable": true
+          },
+          "document_uuid": {
+            "description": "UUID del envío del documento; es el que se debe guardar para consultarlo",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "cufe": {
+            "description": "CUFE/XmlDocumentKey del documento (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
+            "type": "string",
+            "nullable": true
+          },
+          "track_id": {
+            "description": "Track ID de la DIAN (status SUCCESS, REJECTED_BY_DIAN o POSSIBLY_SENT)",
+            "type": "string",
+            "nullable": true
+          },
+          "dian_response": {
+            "description": "Resumen de la respuesta DIAN: is_valid, status_code, status, errors, notifications",
+            "type": "object",
+            "nullable": true
+          },
+          "warnings": {
+            "description": "Advertencias devueltas durante la generación o respuesta DIAN",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "response": {
+            "description": "JSON (string) con el resumen del resultado: uuid, document_number, XmlDocumentKey, cufe, track_id, is_valid, status_code (código HTTP entero), dian_status_code (código DIAN, p. ej. '00'), dian_status, errors, notifications, warnings, http_status. Sin XML, PDF ni QR en base64 y sin la clave raw del formato anterior",
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "description": "Detalle del error (status FAILED, REJECTED_BY_DIAN o POSSIBLY_SENT)",
+            "properties": {
+              "code": {
+                "description": "FAILED: código HTTP como string ('400', '404', '409', '422'...), INVALID_KIND, DUPLICATE_DOCUMENT_UUID, OTHER_CONTENT_CODE, INTERNAL_ERROR, JOB_FAILED o STUCK. REJECTED_BY_DIAN: StatusCode de la DIAN o 'DIAN'. POSSIBLY_SENT: DOCUMENT_POSSIBLY_SENT",
+                "type": "string"
+              },
+              "message": {
+                "description": "Mensaje de error",
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "nullable": true
+          },
+          "next_action": {
+            "description": "Solo en POSSIBLY_SENT: consultar el estado con document_uuid; no reenviar",
+            "type": "string",
+            "enum": [
+              "CHECK_STATUS"
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
       "InvoiceRequest": {
         "title": "Petición de Factura con Consecutivo Automático",
         "description": "Cuerpo de la petición para crear cualquier tipo de documento electrónico con numeración automática.",
@@ -15090,6 +15970,50 @@
             "nullable": true,
             "description": "Información del Sector Salud (Resolución 0948 de 2026 y Anexo Técnico DIAN 1.9).",
             "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "PrepaidPaymentItem": {
+        "title": "Pago Anticipado / Recaudo Sector Salud (cac:PrepaidPayment)",
+        "properties": {
+          "id": {
+            "description": "Consecutivo del grupo empezando en '1' (por defecto se asigna automáticamente 1..N).",
+            "type": "string",
+            "example": "1",
+            "nullable": true
+          },
+          "scheme_id": {
+            "description": "Código de concepto de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo). Requerido en sector salud.",
+            "type": "string",
+            "example": "01",
+            "nullable": true
+          },
+          "paid_amount": {
+            "description": "Valor del pago o recaudo (`xsd:decimal`, sin separador de miles).",
+            "type": "number",
+            "format": "float",
+            "example": 8400
+          },
+          "received_date": {
+            "description": "Fecha de recepción del recaudo (AAAA-MM-DD).",
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-22"
+          },
+          "paid_date": {
+            "description": "Fecha opcional de realización del pago (AAAA-MM-DD).",
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-22",
+            "nullable": true
+          },
+          "instruction_id": {
+            "description": "Instrucciones opcionales relativas al pago (15 a 5000 caracteres si se envía — regla DIAN FBD08).",
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 15,
+            "nullable": true
           }
         },
         "type": "object"
@@ -15751,50 +16675,6 @@
             "description": "UUID de una sub-cuenta propia (Casa de Software). Sin él se usa la empresa del token",
             "type": "string",
             "format": "uuid",
-            "nullable": true
-          }
-        },
-        "type": "object"
-      },
-      "PrepaidPaymentItem": {
-        "title": "Pago Anticipado / Recaudo Sector Salud (cac:PrepaidPayment)",
-        "properties": {
-          "id": {
-            "description": "Consecutivo del grupo empezando en '1' (por defecto se asigna automáticamente 1..N).",
-            "type": "string",
-            "example": "1",
-            "nullable": true
-          },
-          "scheme_id": {
-            "description": "Código de concepto de recaudo SISPRO `conceptoRecaudo` (`01` Copago, `02` Cuota moderadora, `03` Pagos compartidos PVS, `04` Anticipo). Requerido en sector salud.",
-            "type": "string",
-            "example": "01",
-            "nullable": true
-          },
-          "paid_amount": {
-            "description": "Valor del pago o recaudo (`xsd:decimal`, sin separador de miles).",
-            "type": "number",
-            "format": "float",
-            "example": 8400
-          },
-          "received_date": {
-            "description": "Fecha de recepción del recaudo (AAAA-MM-DD).",
-            "type": "string",
-            "format": "date",
-            "example": "2026-11-22"
-          },
-          "paid_date": {
-            "description": "Fecha opcional de realización del pago (AAAA-MM-DD).",
-            "type": "string",
-            "format": "date",
-            "example": "2026-11-22",
-            "nullable": true
-          },
-          "instruction_id": {
-            "description": "Instrucciones opcionales relativas al pago (15 a 5000 caracteres si se envía — regla DIAN FBD08).",
-            "type": "string",
-            "maxLength": 5000,
-            "minLength": 15,
             "nullable": true
           }
         },

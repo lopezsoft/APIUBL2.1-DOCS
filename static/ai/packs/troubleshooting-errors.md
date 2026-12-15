@@ -2,7 +2,7 @@
 
 > Guía de errores 401/404/409/422/503, manejo de concurrencia (Regla 90, DOCUMENT_POSSIBLY_SENT), configuración DIAN, Casas de Software y Glosario.
 
-- **Versión API:** v3.12.1
+- **Versión API:** v3.13.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/troubleshooting-errors.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json
@@ -3396,7 +3396,7 @@ La emisión es síncrona: responde **HTTP 200** con el resultado de la DIAN. El 
    - `success: true` ➔ ✅ Operación completada
    - `success: false` ➔ ❌ Fallo en validación, datos o procesamiento
 3. **Paso 3: `response.IsValid` y `StatusCode` DIAN**
-   - `IsValid: "true"` y `StatusCode: "00"` ➔ ✅ Autorizado por la DIAN
+   - `IsValid: "true"` y `StatusCode: "00"` ➔ ✅ Autorizado por la DIAN (puede incluir alertas informativas `Regla: ..., Notificación: ...` en `response.ErrorMessage.string`, especialmente al probar en el [Validador Técnico DIAN del Sandbox](https://docs.matias-api.com/docs/sandbox/dian-validator.md))
    - `IsValid: "false"` ➔ ❌ Rechazado por la DIAN (detalle en `response.ErrorMessage`)
    - `StatusCode: "98"` ➔ ⏳ En procesamiento en la DIAN
 4. **Paso 4: `warnings`**

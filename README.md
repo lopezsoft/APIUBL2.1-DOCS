@@ -1,4 +1,4 @@
-# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.13.0)
+# MATIAS API (UBL 2.1) — Developer Hub & AI-Ready Documentation (v3.14.0)
 
 Plataforma oficial de documentación técnica y Developer Hub para **MATIAS API v3.0.2 (Anexo Técnico DIAN 1.9 / UBL 2.1)**, optimizada para desarrolladores y agentes de Inteligencia Artificial (**Claude Code, Cursor, Antigravity, GitHub Copilot y Windsurf**).
 
@@ -18,6 +18,11 @@ npm run serve
 ```
 
 ---
+
+## ✨ Novedades v3.14.0
+
+- **Validador Técnico DIAN 2026 Fase 2 — Motor de 15 Reglas (`docs/sandbox/dian-validator.md`, `docs/sandbox/quickstart.md`, alineado con backend `v3.9.0`–`v3.9.1`):** Documentada la cobertura completa con Nómina Electrónica XSD **V1.0.6** (`NIE001`/`NAE001`), catálogos oficiales OASIS Genericode `.gc` DIAN 2026 (DANE 33/1.123 incl. `27493`, 77 medios de pago, 1.093 unidades UN/ECE incl. `MGM`, 179 monedas, 249 países, 23 tributos, 12 documentos fiscales y `TaxLevelCode` con `R-99-PN`), calibración **IBUA (`34`) por cada 100 mL**, IVA transitorio `16%` como notificación (`FAZ09`), verificación criptográfica exacta SHA-384 de `SoftwareSecurityCode` / `SoftwareSC`, **Sector Salud** (Res. 0948/2026 + DT2 v001 + `SS-Recaudo` + exclusión `NUMERO_CONTRATO`/`NUMERO_POLIZA`), **Operaciones Especiales** (AIU/Mandatos/Transporte en FEV, Consorcios, Exportación), **Documentos Equivalentes V1.3** (`20`–`60` sin tope obsoleto de 5 UVT en POS Electrónico y notas de ajuste `93`/`94`) y reglas stateful con `SANDBOX_DIAN_VALIDATOR_REFERENCE_LOOKUP=true` (`CAD10`, secuencia RADIAN `LGC*` y ventana de 3 días hábiles colombianos `DC24c`).
+- **Artefactos AI Hub & Build (`static/ai/*`, `llms.txt`):** Regenerados mediante `npm run build` y sincronizados a `v3.14.0`.
 
 ## ✨ Novedades v3.13.0
 

@@ -2,7 +2,7 @@
 
 Este archivo define las reglas arquitectónicas, contratos HTTP y validaciones de negocio que cualquier agente de programación (Antigravity, Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Windsurf) debe seguir al implementar o mantener la integración con **MATIAS API**.
 
-## Arquitectura y Entornos de MATIAS API (v3.13.0)
+## Arquitectura y Entornos de MATIAS API (v3.14.0)
 
 - **Sandbox (Pruebas gratuitas, sin envío real a la DIAN):**
   - Base URL API: `https://sandbox-api.matias-api.com/api/ubl2.1`

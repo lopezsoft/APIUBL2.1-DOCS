@@ -2,7 +2,7 @@
 
 > Acuse de recibo, recibo del bien, aceptación expresa/tácita, rechazo, envío masivo asíncrono (API Bulk), Webhooks HMAC y consultas DIAN.
 
-- **Versión API:** v3.13.0
+- **Versión API:** v3.14.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/radian-bulk-webhooks.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

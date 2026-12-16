@@ -2,7 +2,7 @@
 
 > Endpoints de emisión FEV, Documento Equivalente POS, Notas Crédito/Débito, diccionario completo de campos UBL 2.1 y payloads JSON.
 
-- **Versión API:** v3.13.0
+- **Versión API:** v3.14.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/invoicing-pos-notes.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

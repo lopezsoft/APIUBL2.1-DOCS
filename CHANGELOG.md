@@ -4,6 +4,16 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.14.0] - 2026-12-15
+
+### Añadido
+* **Documentación Fase 2 del Validador Técnico DIAN 2026 (`docs/sandbox/dian-validator.md`):** ampliado el catálogo a las **15 reglas del motor nativo** (alineado con backend `v3.9.0`–`v3.9.1`), detallando esquemas XSD de Nómina V1.0.6 (`NIE001`/`NAE001`), catálogos oficiales OASIS Genericode `.gc` (DANE 33/1.123 incl. `27493`, 77 `MediosPago`, 1.093 `unitCode` incl. `MGM`, 179 monedas, 249 países, 23 tributos, 12 tipos de documento fiscal, `R-99-PN`), Sector Salud Res. 0948/2026 + DT2 v001 + excepción `SS-Recaudo` + exclusión `NUMERO_CONTRATO`/`NUMERO_POLIZA`, Operaciones Especiales (AIU/Mandatos/Transporte exclusivos FEV, Consorcios, Exportación), Documentos Equivalentes V1.3 (`20`–`60` y notas `93`/`94`) y reglas stateful RADIAN/NC (`CAD10`, `LGC62`, `LGC09`, `LGC12`, `LGC13`, `DC24c`).
+
+### Modificado
+* **Corrección normativa y sincronización de AI Hub (`docs/sandbox/dian-validator.md`, `docs/sandbox/quickstart.md`, `package.json`, `package-lock.json`, `docusaurus.config.ts`, `src/pages/index.tsx`, `README.md`, `static/ai/*`, `llms.txt`):** eliminado el tope obsoleto de 5 UVT (`DEEAF01`) para POS Electrónico (`20`) bajo Res. 000165 de 2023, documentada la tarifa IVA `16%` transitoria como notificación (`FAZ09`), corregido el nombre exacto de variable `SANDBOX_DIAN_VALIDATOR_REFERENCE_LOOKUP=true` y regenerados todos los artefactos de contexto AI vía `npm run build` sincronizados a `v3.14.0`.
+
+---
+
 ## [3.13.0] - 2026-12-15
 
 ### Añadido

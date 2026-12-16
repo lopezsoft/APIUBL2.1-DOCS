@@ -2,7 +2,7 @@
 
 > Campos obligatorios del Sector Salud, interoperabilidad RIPS, facturación de servicios médicos, copagos y notas crédito de salud.
 
-- **Versión API:** v3.13.0
+- **Versión API:** v3.14.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/health-sector-rips.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

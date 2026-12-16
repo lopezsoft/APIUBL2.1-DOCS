@@ -2,7 +2,7 @@
 
 > Guía de errores 401/404/409/422/503, manejo de concurrencia (Regla 90, DOCUMENT_POSSIBLY_SENT), configuración DIAN, Casas de Software y Glosario.
 
-- **Versión API:** v3.13.0
+- **Versión API:** v3.14.0
 - **URL del paquete:** https://docs.matias-api.com/ai/packs/troubleshooting-errors.md
 - **Índice general IA:** https://docs.matias-api.com/llms.txt
 - **Especificación OpenAPI 3:** https://docs.matias-api.com/openapi.json

@@ -7,7 +7,7 @@ const config: Config = {
   tagline: 'Facturación Electrónica DIAN UBL 2.1 — Documentación Oficial & AI Hub',
   favicon: 'img/favicon.ico',
   customFields: {
-    version: '3.13.0',
+    version: '3.14.0',
   },
 
   // Set the production url of your site here
@@ -317,7 +317,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} LOPEZSOFT SAS - Todos los derechos reservados. | MATIAS API v3.13.0 🤖 AI Hub (SKILL.md + AGENTS.md + Context Packs + llms.txt + OpenAPI) · DIAN UBL 2.1`,
+      copyright: `Copyright © ${new Date().getFullYear()} LOPEZSOFT SAS - Todos los derechos reservados. | MATIAS API v3.14.0 🤖 AI Hub (SKILL.md + AGENTS.md + Context Packs + llms.txt + OpenAPI) · DIAN UBL 2.1`,
     },
     prism: {
       theme: prismThemes.github,

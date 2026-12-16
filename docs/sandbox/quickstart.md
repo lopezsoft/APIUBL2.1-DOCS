@@ -397,7 +397,7 @@ curl -X GET {{SANDBOX_URL}}/events/status/{trackId} \
 
 ## 5. Validación DIAN y Simulación de Errores
 
-Sin cabeceras especiales, el Sandbox ejecuta automáticamente el **[Validador Técnico DIAN](./dian-validator.md)** sobre el **XML firmado real** generado por la API (esquemas XSD UBL 2.1, aritmética de líneas y totales, tarifas tributarias, DV de NIT, DANE, POS 5 UVT, Nómina y eventos RADIAN). Puedes ajustar la exigencia con `X-Sandbox-Validation-Mode` (`strict` | `relaxed` | `off`) o forzar escenarios específicos con **`X-Sandbox-Force-Status`**:
+Sin cabeceras especiales, el Sandbox ejecuta automáticamente el **[Validador Técnico DIAN](./dian-validator.md)** sobre el **XML firmado real** generado por la API (esquemas XSD UBL 2.1 y Nómina V1.0.6, aritmética de líneas y totales, tarifas tributarias, DV de NIT, DANE, POS y Documentos Equivalentes V1.3, Sector Salud, Nómina y eventos RADIAN). Puedes ajustar la exigencia con `X-Sandbox-Validation-Mode` (`strict` | `relaxed` | `off`) o forzar escenarios específicos con **`X-Sandbox-Force-Status`**:
 
 ```bash
 # Validar de forma permisiva: degrada rechazos de negocio a Notificación (00)
